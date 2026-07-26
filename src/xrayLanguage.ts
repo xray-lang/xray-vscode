@@ -16,9 +16,9 @@ export const KEYWORDS = new Set([
     'var', 'const', 'owned', 'fn', 'class', 'struct', 'packed', 'union', 'interface', 'enum', 'type',
     'comptime',
     // Primitive type keywords
-    'int', 'int8', 'int16', 'int32', 'int64', 'byte',
-    'uint8', 'uint16', 'uint32', 'uint64',
-    'float', 'float32', 'float64', 'string', 'bool', 'rune',
+    'int', 'i8', 'i16', 'i32', 'i64', 'byte',
+    'u8', 'u16', 'u32', 'u64',
+    'float', 'f32', 'f64', 'isize', 'usize', 'string', 'bool', 'rune',
     // Control flow
     'if', 'else', 'while', 'for', 'in', 'is', 'break', 'continue',
     'return', 'yield', 'match', 'default',
@@ -80,8 +80,8 @@ export const BUILTIN_TYPES = new Set([
 // ---------------------------------------------------------------------------
 
 export const PRIMITIVE_TYPES = new Set([
-    'int', 'int8', 'int16', 'int32', 'int64', 'byte',
-    'uint8', 'uint16', 'uint32', 'uint64',
-    'float', 'float32', 'float64',
+    'int', 'i8', 'i16', 'i32', 'i64', 'byte',
+    'u8', 'u16', 'u32', 'u64',
+    'float', 'f32', 'f64', 'isize', 'usize',
     'string', 'bool', 'rune',
 ]);

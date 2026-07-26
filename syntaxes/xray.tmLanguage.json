@@ -365,7 +365,7 @@
         },
         {
           "name": "support.type.primitive.xray",
-          "match": "\\b(int|int8|int16|int32|int64|byte|uint8|uint16|uint32|uint64|float|float32|float64|string|bool|rune)\\b"
+          "match": "\\b(int|i8|i16|i32|i64|byte|u8|u16|u32|u64|float|f32|f64|isize|usize|string|bool|rune)\\b"
         },
         {
           "name": "support.type.builtin.xray",
