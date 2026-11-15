@@ -408,7 +408,7 @@
       "map"
     ],
     "body": [
-      "var ${1:map} = #{\"${2:key}\": ${0:value}}"
+      "var ${1:map} = {\"${2:key}\": ${0:value}}"
     ],
     "description": "Map declaration"
   },
@@ -417,7 +417,7 @@
       "set"
     ],
     "body": [
-      "var ${1:set} = #[${0}]"
+      "var ${1:set} = Set([${0:1, 2, 3}])"
     ],
     "description": "Set declaration"
   },
@@ -427,8 +427,8 @@
       "obj"
     ],
     "body": [
-      "var ${1:obj} = {",
-      "\t${2:key}: ${0:value}",
+      "var ${1:obj}: JSON.Object = {",
+      "\t\"${2:key}\": ${0:value}",
       "}"
     ],
     "description": "Json object"
