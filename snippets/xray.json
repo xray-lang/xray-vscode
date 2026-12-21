@@ -27,10 +27,10 @@
   "Arrow Function": {
     "prefix": [
       "arrow",
-      "->"
+      "=>"
     ],
     "body": [
-      "(${1:params}) -> ${0:expr}"
+      "(${1:params}) => ${0:expr}"
     ],
     "description": "Arrow function"
   },
@@ -39,7 +39,7 @@
       "arrowb"
     ],
     "body": [
-      "(${1:params}) -> {",
+      "(${1:params}) => {",
       "\t$0",
       "}"
     ],
@@ -129,9 +129,9 @@
     "body": [
       "${1:ch}.send(${2:value})",
       "match ${1:ch}.recv() {",
-      "\tRecv.Value(${3:value}) -> $0",
-      "\tRecv.Closed -> break",
-      "\t_ -> unreachable()",
+      "\tRecv.Value(${3:value}) => $0,",
+      "\tRecv.Closed => break,",
+      "\t_ => unreachable(),",
       "}"
     ],
     "description": "Channel send and receive"
@@ -161,13 +161,13 @@
     ],
     "body": [
       "select {",
-      "\t${1:msg} from ${2:ch} -> {",
+      "\t${1:msg} from ${2:ch} => {",
       "\t\t$0",
       "\t}",
-      "\tafter ${3:1000} -> {",
+      "\tafter ${3:1000} => {",
       "\t\tprint(\"timeout\")",
       "\t}",
-      "\t_ -> {",
+      "\t_ => {",
       "\t\tprint(\"idle\")",
       "\t}",
       "}"
@@ -250,8 +250,8 @@
     ],
     "body": [
       "match (${1:value}) {",
-      "\t${2:pattern} -> ${3:result}",
-      "\t_ -> ${0:default}",
+      "\t${2:pattern} => ${3:result},",
+      "\t_ => ${0:default},",
       "}"
     ],
     "description": "Match expression"
@@ -262,9 +262,9 @@
     ],
     "body": [
       "match (${1:tuple}) {",
-      "\t(${2:0}, ${3:_}) -> ${4:result1}",
-      "\t(${5:x}, ${6:y}) if (${5:x} == ${6:y}) -> ${7:result2}",
-      "\t_ -> ${0:default}",
+      "\t(${2:0}, ${3:_}) => ${4:result1},",
+      "\t(${5:x}, ${6:y}) if (${5:x} == ${6:y}) => ${7:result2},",
+      "\t_ => ${0:default},",
       "}"
     ],
     "description": "Match expression with tuple patterns"
@@ -408,7 +408,7 @@
       "map"
     ],
     "body": [
-      "var ${1:map} = #{\"${2:key}\": ${0:value}}"
+      "var ${1:map} = {\"${2:key}\": ${0:value}}"
     ],
     "description": "Map declaration"
   },
@@ -417,7 +417,7 @@
       "set"
     ],
     "body": [
-      "var ${1:set} = #[${0}]"
+      "var ${1:set} = Set([${0:1, 2, 3}])"
     ],
     "description": "Set declaration"
   },
@@ -427,8 +427,8 @@
       "obj"
     ],
     "body": [
-      "var ${1:obj} = {",
-      "\t${2:key}: ${0:value}",
+      "var ${1:obj}: JSON.Object = {",
+      "\t\"${2:key}\": ${0:value}",
       "}"
     ],
     "description": "Json object"
@@ -623,9 +623,9 @@
     "body": [
       "var ${1:ch} = Coro.monitor(\"${2:name}\")",
       "match ${1:ch}.recv() {",
-      "\tRecv.Value(${3:reason}) -> print(\"exited: \" + ${3:reason})",
-      "\tRecv.Closed -> print(\"monitor closed\")",
-      "\t_ -> unreachable()",
+      "\tRecv.Value(${3:reason}) => print(\"exited: \" + ${3:reason}),",
+      "\tRecv.Closed => print(\"monitor closed\"),",
+      "\t_ => unreachable(),",
       "}"
     ],
     "description": "Monitor a named coroutine via Coro global object"
@@ -721,9 +721,9 @@
       "\t${1:done}.send(${3:0})",
       "}()",
       "var ${4:result} = match ${1:done}.recv() {",
-      "\tRecv.Value(value) -> value",
-      "\tRecv.Closed -> ${5:0}",
-      "\t_ -> ${5:0}",
+      "\tRecv.Value(value) => value,",
+      "\tRecv.Closed => ${5:0},",
+      "\t_ => ${5:0},",
       "}"
     ],
     "description": "Coroutine with channel-based completion signal"
@@ -748,11 +748,11 @@
     ],
     "body": [
       "match ${1:task}.awaitTimeout(${2:5000}) {",
-      "\tTaskResult.Success(${3:value}) -> $0",
-      "\tTaskResult.Timeout -> print(\"timeout\")",
-      "\tTaskResult.Cancelled -> print(\"cancelled\")",
-      "\tTaskResult.Failed(${4:err}) -> print(${4:err})",
-      "\tTaskResult.Pending -> unreachable()",
+      "\tTaskResult.Success(${3:value}) => $0,",
+      "\tTaskResult.Timeout => print(\"timeout\"),",
+      "\tTaskResult.Cancelled => print(\"cancelled\"),",
+      "\tTaskResult.Failed(${4:err}) => print(${4:err}),",
+      "\tTaskResult.Pending => unreachable(),",
       "}"
     ],
     "description": "await with timeout result handling"
@@ -763,8 +763,8 @@
     ],
     "body": [
       "match (${1:result}) {",
-      "\tResult.Ok(${2:value}) -> ${3:handle_ok}",
-      "\tResult.Err(${4:e}) -> ${0:handle_err}",
+      "\tResult.Ok(${2:value}) => ${3:handle_ok},",
+      "\tResult.Err(${4:e}) => ${0:handle_err},",
       "}"
     ],
     "description": "Match on Result<T, E>"
@@ -776,8 +776,8 @@
     ],
     "body": [
       "match (${1:value}) {",
-      "\tnull -> ${2:handle_null}",
-      "\t_ -> ${0:handle_value}",
+      "\tnull => ${2:handle_null},",
+      "\t_ => ${0:handle_value},",
       "}"
     ],
     "description": "Match on nullable value"
