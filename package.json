@@ -470,6 +470,7 @@
     "check-types": "tsc -p ./ --noEmit",
     "test:quoted-literals": "npm run compile && node scripts/test-quoted-literals.mjs",
     "test:value-arrows": "node scripts/test-value-arrows.mjs",
+    "test:removed-forms": "npm run compile && node scripts/test-removed-forms.mjs",
     "test:scalar-registry-sync": "node scripts/check-scalar-registry-sync.mjs",
     "package": "vsce package --no-dependencies",
     "publish": "vsce publish --no-dependencies",

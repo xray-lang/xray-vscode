@@ -88,8 +88,6 @@ function tokenize(code: string): Token[] {
                     while (j < len && /[0-9]/.test(code[j])) j++;
                 }
             }
-            // BigInt suffix
-            if (j < len && code[j] === 'n') j++;
             tokens.push({ type: 'number', value: code.slice(i, j) });
             i = j;
             continue;
@@ -100,7 +98,9 @@ function tokenize(code: string): Token[] {
             let j = i;
             while (j < len && /[a-zA-Z0-9_]/.test(code[j])) j++;
             const word = code.slice(i, j);
-            if (KEYWORDS.has(word)) {
+            // `open` is a modifier only in front of `class`; elsewhere it is a name.
+            const opensClass = word === 'open' && /^\s+class\b/.test(code.slice(j));
+            if (KEYWORDS.has(word) || opensClass) {
                 tokens.push({ type: 'keyword', value: word });
             } else if (LITERALS.has(word)) {
                 tokens.push({ type: 'literal', value: word });

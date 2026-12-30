@@ -953,18 +953,18 @@
     ],
     "description": "Generic function bounded by a class (T must be subclass of BaseClass)"
   },
-  "Final Class": {
+  "Open Class": {
     "prefix": [
-      "finalclass"
+      "openclass"
     ],
     "body": [
-      "final class ${1:Name} {",
-      "\tconstructor(${2:params}) {",
+      "export open class ${1:Name} {",
+      "\tinit(${2:params}) {",
       "\t\t$0",
       "\t}",
       "}"
     ],
-    "description": "Final (non-inheritable) class"
+    "description": "Class that other files may extend"
   },
   "Import From": {
     "prefix": [

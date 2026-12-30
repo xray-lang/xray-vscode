@@ -24,7 +24,7 @@ export const KEYWORDS = new Set([
     'return', 'yield', 'match', 'default',
     // Class / OOP
     'extends', 'implements', 'constructor', 'this', 'super',
-    'new', 'static', 'private', 'protected', 'final',
+    'new', 'static', 'private', 'protected',
     'operator',
     // Error handling
     'try', 'catch', 'throw', 'panic',
@@ -63,7 +63,6 @@ export const LITERALS = new Set(['true', 'false', 'null']);
 
 export const BUILTIN_TYPES = new Set([
     'Array', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Slice', 'Json', 'Channel', 'Coro', 'CoroPool',
-    'BigInt',
     'Range', 'StringBuilder', 'Regex', 'RegexMatch',
     'Path', 'Ptr', 'MutPtr',
     'OsBarrier', 'OsCondvar', 'OsMutex', 'OsOnce', 'OsRwLock',

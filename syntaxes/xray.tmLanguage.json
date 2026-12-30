@@ -178,10 +178,6 @@
           "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*([eE][+-]?[0-9_]+)?\\b"
         },
         {
-          "name": "constant.numeric.bigint.xray",
-          "match": "\\b[0-9][0-9_]*n\\b"
-        },
-        {
           "name": "constant.numeric.integer.xray",
           "match": "\\b[0-9][0-9_]*\\b"
         }
@@ -227,7 +223,12 @@
         },
         {
           "name": "storage.modifier.xray",
-          "match": "\\b(static|private|protected|shared|final|comptime|unsafe)\\b"
+          "match": "\\b(static|private|protected|shared|comptime|unsafe)\\b"
+        },
+        {
+          "comment": "open is a modifier only in front of class; elsewhere it is a name",
+          "name": "storage.modifier.xray",
+          "match": "\\bopen(?=\\s+class\\b)"
         },
         {
           "name": "keyword.operator.overload.xray",
@@ -369,7 +370,7 @@
         },
         {
           "name": "support.type.builtin.xray",
-          "match": "\\b(Array|Map|Set|Slice|Json|Channel|BigInt|Range|StringBuilder|Regex|RegexMatch|Path|Ptr|MutPtr|OsBarrier|OsCondvar|OsMutex|OsOnce|OsRwLock|NetConn|NetListener|Task|Thread|WorkQueue|CountdownLatch|EventCount|ResultGroup|Semaphore|Recv|SendResult|TaskResult|TaskStatus|Result|Atomic|Ordering|Endian|Type|PanicInfo|Utf8Error|StringSliceError|CompressionError|CryptoError)\\b"
+          "match": "\\b(Array|Map|Set|Slice|Json|Channel|Range|StringBuilder|Regex|RegexMatch|Path|Ptr|MutPtr|OsBarrier|OsCondvar|OsMutex|OsOnce|OsRwLock|NetConn|NetListener|Task|Thread|WorkQueue|CountdownLatch|EventCount|ResultGroup|Semaphore|Recv|SendResult|TaskResult|TaskStatus|Result|Atomic|Ordering|Endian|Type|PanicInfo|Utf8Error|StringSliceError|CompressionError|CryptoError)\\b"
         }
       ]
     },
