@@ -1,4 +1,4 @@
-export type QuotedLiteralPrefix = '' | 'r' | 'b' | 'br' | 'c' | 'cr';
+export type QuotedLiteralPrefix = '' | 'r' | 'b' | 'br' | 'c' | 'cr' | 're';
 
 export interface QuotedLiteralSpan {
     start: number;
@@ -9,7 +9,7 @@ export interface QuotedLiteralSpan {
     closed: boolean;
 }
 
-const prefixes: QuotedLiteralPrefix[] = ['br', 'cr', 'r', 'b', 'c', ''];
+const prefixes: QuotedLiteralPrefix[] = ['br', 'cr', 're', 'r', 'b', 'c', ''];
 
 function isIdentifierContinue(ch: string | undefined): boolean {
     return ch !== undefined && /[A-Za-z0-9_]/.test(ch);

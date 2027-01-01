@@ -45,6 +45,23 @@
     "strings": {
       "patterns": [
         {
+          "comment": "Regex literal: re\"...\", with raw contents and no interpolation",
+          "name": "string.regexp.block.xray",
+          "begin": "\\bre(\"{3,})(?=\\r?$)",
+          "end": "^[\\t ]*\\1(?=\\r?$)",
+          "patterns": [
+            { "include": "#regex-escapes" }
+          ]
+        },
+        {
+          "name": "string.regexp.xray",
+          "begin": "\\bre\"(?!\")",
+          "end": "\"|$",
+          "patterns": [
+            { "include": "#regex-escapes" }
+          ]
+        },
+        {
           "name": "string.quoted.raw.block.bytes.xray",
           "begin": "\\b(?:br|cr)(\"{3,})(?=\\r?$)",
           "end": "^[\\t ]*\\1(?=\\r?$)"
@@ -76,7 +93,7 @@
         },
         {
           "name": "string.quoted.empty.xray",
-          "match": "(?<![A-Za-z0-9_])(?:br|cr|r|b|c)?\"\"(?!\")"
+          "match": "(?<![A-Za-z0-9_])(?:br|cr|re|r|b|c)?\"\"(?!\")"
         },
         {
           "name": "string.quoted.raw.bytes.xray",
@@ -115,17 +132,14 @@
           "patterns": [
             { "include": "#string-escapes" }
           ]
-        },
+        }
+      ]
+    },
+    "regex-escapes": {
+      "patterns": [
         {
-          "name": "string.regexp.xray",
-          "begin": "(?<=[=(,:\\[!&|?])\\s*/(?![/*\\s])",
-          "end": "/[gimsuy]*",
-          "patterns": [
-            {
-              "name": "constant.character.escape.xray",
-              "match": "\\\\."
-            }
-          ]
+          "name": "constant.character.escape.xray",
+          "match": "\\\\[^\"]"
         }
       ]
     },
@@ -186,24 +200,8 @@
     "keywords": {
       "patterns": [
         {
-          "comment": "shared declaration: shared NAME = ... (highlight modifier + declarator together)",
-          "match": "\\b(shared)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\b",
-          "captures": {
-            "1": { "name": "storage.modifier.shared.xray" },
-            "2": { "name": "variable.other.declaration.xray" }
-          }
-        },
-        {
-          "comment": "owned declaration: owned NAME = ... (highlight modifier + declarator together)",
-          "match": "\\b(owned)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\b",
-          "captures": {
-            "1": { "name": "storage.modifier.owned.xray" },
-            "2": { "name": "variable.other.declaration.xray" }
-          }
-        },
-        {
           "name": "keyword.control.xray",
-          "match": "\\b(if|else|while|for|in|is|to|break|continue|return|match|default|yield)\\b"
+          "match": "\\b(if|else|while|for|in|is|break|continue|return|match|yield)\\b"
         },
         {
           "name": "keyword.declaration.var.xray",
@@ -223,7 +221,7 @@
         },
         {
           "name": "storage.modifier.xray",
-          "match": "\\b(static|private|protected|shared|comptime|unsafe)\\b"
+          "match": "\\b(static|private|protected|comptime|unsafe)\\b"
         },
         {
           "comment": "open is a modifier only in front of class; elsewhere it is a name",
@@ -231,24 +229,86 @@
           "match": "\\bopen(?=\\s+class\\b)"
         },
         {
+          "name": "storage.modifier.xray",
+          "match": "\\boverride(?=\\s+[A-Za-z_])"
+        },
+        {
+          "comment": "Modifiers in front of fn, in declarations and function types",
+          "name": "storage.modifier.xray",
+          "match": "\\b(?:escaping|suspend|sendable|main|pinned|safe)(?=(?:\\s+(?:suspend|sendable|main|pinned|safe))*\\s+fn\\b)"
+        },
+        {
+          "name": "storage.modifier.xray",
+          "match": "\\bextern(?=\\s+\")"
+        },
+        {
+          "comment": "struct Name align(16) { ... }",
+          "name": "storage.modifier.xray",
+          "match": "\\balign(?=\\s*\\(\\s*\\d+\\s*\\)\\s*(?:implements\\b|\\{))"
+        },
+        {
+          "comment": "Options: go(main) f(), go(name: \"x\", background) f()",
+          "name": "storage.modifier.xray",
+          "match": "\\b(?:main|pinned|background)(?=\\s*(?:,[^()]*)?\\)\\s*[A-Za-z_])"
+        },
+        {
+          "comment": "Options: scope(isolated), @entry(main), @strict(suspend)",
+          "name": "storage.modifier.xray",
+          "match": "(?<=\\bscope\\()isolated(?=\\))|(?<=@entry\\()main(?=\\))|(?<=@strict\\()suspend(?=\\))"
+        },
+        {
           "name": "keyword.operator.overload.xray",
           "match": "\\boperator\\b"
         },
         {
           "name": "keyword.class.xray",
-          "match": "\\b(extends|implements|constructor|this|super|new)\\b"
+          "match": "\\b(extends|implements|this|super|new|where)\\b"
+        },
+        {
+          "comment": "Initializer of a class or struct; a call init(...) ends the line with its parenthesis",
+          "match": "^\\s*(init)(?=\\s*\\((?![^{]*\\)\\s*$))",
+          "captures": {
+            "1": { "name": "keyword.class.xray" }
+          }
         },
         {
           "name": "keyword.exception.xray",
-          "match": "\\b(try|catch|throw|panic)\\b"
+          "match": "\\b(try|catch|throw)\\b"
+        },
+        {
+          "comment": "Error type after a parameter list",
+          "name": "keyword.exception.xray",
+          "match": "(?<=\\)\\s)throws\\b"
         },
         {
           "name": "keyword.module.xray",
-          "match": "\\b(import|export|from|as)\\b"
+          "match": "\\b(import|export|as)\\b"
+        },
+        {
+          "comment": "import { x } from module, and the select arm: name from receiver =>",
+          "name": "keyword.module.xray",
+          "match": "(?<!\\.)\\bfrom(?=\\s+(?!(?:in|is|as)\\b)[\"A-Za-z_])"
         },
         {
           "name": "keyword.concurrency.xray",
-          "match": "\\b(go|await|select|defer|scope|linked|supervisor|cancelled|after|ref|out|move)\\b"
+          "match": "\\b(go|await|select|defer|scope)\\b"
+        },
+        {
+          "comment": "Select arms: value to sender =>, closed endpoint =>, after 1000 =>",
+          "name": "keyword.concurrency.xray",
+          "match": "\\b(?:(?:to|closed)(?=\\s+[A-Za-z_][\\w.]*\\s*=>)|after(?=\\s+[\\w(].*=>))"
+        },
+        {
+          "comment": "Parameter modes, ownership and copies",
+          "name": "keyword.concurrency.xray",
+          "match": "(?<!\\.)\\b(?:ref|move|copy)(?=\\s+(?!(?:in|is|as)\\b)[A-Za-z_(\\[])"
+        },
+        {
+          "comment": "provide (key: value) { ... }",
+          "match": "^\\s*(provide)(?=\\s*\\(.*\\)\\s*\\{)",
+          "captures": {
+            "1": { "name": "keyword.concurrency.xray" }
+          }
         },
         {
           "name": "keyword.other.xray",
@@ -338,7 +398,7 @@
           }
         },
         {
-          "comment": "Generic type annotation: Box<int>, Channel<string>, Array<T>",
+          "comment": "Generic type annotation: Box<i64>, Channel<string>, Array<T>",
           "match": "\\b([A-Z][a-zA-Z0-9_]*)(<)([^<>]+(?:<[^<>]+>)?)(>)",
           "captures": {
             "1": { "name": "support.type.builtin.xray" },
@@ -348,8 +408,8 @@
           }
         },
         {
-          "comment": "Nullable type: int?, string?",
-          "match": "\\b(int|float|string|bool|byte|rune|[A-Z][a-zA-Z0-9_]*)(\\?)",
+          "comment": "Nullable type: i64?, string?",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|isize|usize|string|bool|rune|[A-Z][a-zA-Z0-9_]*)(\\?)",
           "captures": {
             "1": { "name": "support.type.xray" },
             "2": { "name": "keyword.operator.nullable.xray" }
@@ -360,17 +420,23 @@
     "types": {
       "patterns": [
         {
-          "comment": "Type cast functions: int(), float(), string(), bool()",
+          "comment": "Conversion functions: string(), rune()",
           "name": "support.function.builtin.xray",
-          "match": "\\b(int|float|string|bool)\\s*(?=\\()"
+          "match": "\\b(string|rune)\\s*(?=\\()"
         },
         {
           "name": "support.type.primitive.xray",
-          "match": "\\b(int|i8|i16|i32|i64|byte|u8|u16|u32|u64|float|f32|f64|isize|usize|string|bool|rune)\\b"
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|isize|usize|string|bool|rune)\\b"
         },
         {
+          "comment": "Types of the JSON namespace: JSON.Value",
           "name": "support.type.builtin.xray",
-          "match": "\\b(Array|Map|Set|Slice|Json|Channel|Range|StringBuilder|Regex|RegexMatch|Path|Ptr|MutPtr|OsBarrier|OsCondvar|OsMutex|OsOnce|OsRwLock|NetConn|NetListener|Task|Thread|WorkQueue|CountdownLatch|EventCount|ResultGroup|Semaphore|Recv|SendResult|TaskResult|TaskStatus|Result|Atomic|Ordering|Endian|Type|PanicInfo|Utf8Error|StringSliceError|CompressionError|CryptoError)\\b"
+          "match": "(?<=\\bJSON\\.)(?:Value|Object|Path|UnknownFields|ParseError|EncodeError|PathError|Encodable|Decodable|WithRest)\\b"
+        },
+        {
+          "comment": "Types, enums and constraints that need no import; a name after a dot is a member",
+          "name": "support.type.builtin.xray",
+          "match": "(?<!\\.)\\b(?:Array|Map|Set|Slice|MutSlice|Range|Iterator|Path|Regex|JSON|Task|Channel|Sender|Receiver|Atomic|Thread|Context|ContextKey|CoroLocal|OsBarrier|OsCondvar|OsMutex|OsOnce|OsRwLock|Ptr|MutPtr|CFn|EnumVariants|EnumVariant|EnumPayloads|EnumPayloadField|Ordering|Recv|SendResult|TrySendResult|TaskResult|Cancelled|Timeout|Utf8Error|NumberParseError|StringSliceError|CompressionError|CryptoError|RegexError|TaskFailures|TaskFailure|TestFailure|Never|Callable|Closeable|Comparable|Equal|AtomicValue|AtomicNumber|AtomicBoolean|Copyable|Integer|Error|Hashable|Indexable|Iterable|Lengthable|Stringable|Sendable)\\b"
         }
       ]
     },
@@ -378,13 +444,8 @@
       "patterns": [
         {
           "comment": "Standard library module prefix, e.g. io.readFile / http.listen",
-          "match": "\\b(base64|cluster|compress|crypto|csv|datetime|encoding|http|io|log|math|mem|net|os|parallel|path|regex|runtime|simd|strconv|sync|sys|text|time|toml|url|ws|xml|yaml)\\s*(?=\\.)",
+          "match": "\\b(base64|cluster|compress|crypto|csv|datetime|encoding|http|io|log|math|mem|net|os|parallel|path|runtime|sync|sys|time|toml|url|ws|xml|yaml)\\s*(?=\\.)",
           "name": "support.module.xray"
-        },
-        {
-          "comment": "Global runtime objects",
-          "match": "\\b(Coro|CoroPool|Json|Reflect|Type)\\s*(?=\\.)",
-          "name": "support.class.xray"
         }
       ]
     },
@@ -445,7 +506,7 @@
         {
           "comment": "Built-in global functions",
           "name": "support.function.builtin.xray",
-          "match": "\\b(print|dump|typeOf|typeName|assert|assert_eq|assert_ne|assert_true|assert_false|assert_throws|int|float|string|bool|rune|copy|chr|Coro)\\s*(?=\\()"
+          "match": "(?<!\\.)\\b(print|len|typeName|exchange|assert|expect|expectEqual|expectThrows|produce|merge)\\s*(?=\\()"
         },
         {
           "comment": "Coroutine / concurrency intrinsics used as call sites",

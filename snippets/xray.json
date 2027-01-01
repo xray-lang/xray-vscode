@@ -64,9 +64,9 @@
       "http.route"
     ],
     "body": [
-      "http.route(\"${1:GET}\", \"${2:/}\", fn(req) {",
+      "${1:server}.routeHandler(\"${2:GET}\", \"${3:/}\", fn(req) {",
       "\t$0",
-      "\treturn \"OK\"",
+      "\treturn http.textResponse(\"OK\")",
       "})"
     ],
     "description": "HTTP route handler"
@@ -79,12 +79,13 @@
     "body": [
       "import http",
       "",
-      "http.route(\"GET\", \"/\", fn(req) {",
-      "\treturn \"Hello, World!\"",
+      "const server = http.Server()",
+      "server.routeHandler(\"GET\", \"/\", fn(req) {",
+      "\treturn http.textResponse(\"Hello, World!\")",
       "})",
       "",
       "print(\"Server running on http://localhost:${1:8080}\")",
-      "http.listen(${1:8080})"
+      "server.listen(${1:8080}, Atomic(true))"
     ],
     "description": "HTTP server template"
   },
@@ -117,9 +118,9 @@
       "channel"
     ],
     "body": [
-      "shared ${1:ch} = Channel<${2:int}>(${3:10})"
+      "const (${1:tx}, ${2:rx}) = Channel<${3:i64}>(${4:10})"
     ],
-    "description": "Create a channel"
+    "description": "Create the two ends of a channel"
   },
   "Channel Send/Recv": {
     "prefix": [
@@ -127,11 +128,12 @@
       "chanrecv"
     ],
     "body": [
-      "${1:ch}.send(${2:value})",
-      "match ${1:ch}.recv() {",
-      "\tRecv.Value(${3:value}) => $0,",
-      "\tRecv.Closed => break,",
-      "\t_ => unreachable(),",
+      "_ = ${1:tx}.send(${2:value})",
+      "match (${3:rx}.recv()) {",
+      "\tRecv.Value { value } => {",
+      "\t\t${0:print(value)}",
+      "\t},",
+      "\t_ => print(\"closed\"),",
       "}"
     ],
     "description": "Channel send and receive"
@@ -141,7 +143,7 @@
       "atomic"
     ],
     "body": [
-      "shared ${1:counter} = Atomic(${2:0})"
+      "const ${1:counter} = Atomic(${2:0})"
     ],
     "description": "Create an atomic variable"
   },
@@ -161,28 +163,18 @@
     ],
     "body": [
       "select {",
-      "\t${1:msg} from ${2:ch} => {",
+      "\t${1:msg} from ${2:rx} => {",
       "\t\t$0",
+      "\t}",
+      "\tclosed ${2:rx} => {",
+      "\t\tprint(\"closed\")",
       "\t}",
       "\tafter ${3:1000} => {",
       "\t\tprint(\"timeout\")",
       "\t}",
-      "\t_ => {",
-      "\t\tprint(\"idle\")",
-      "\t}",
       "}"
     ],
     "description": "Select statement"
-  },
-  "Shared Const": {
-    "prefix": [
-      "shared",
-      "sharedconst"
-    ],
-    "body": [
-      "shared ${1:name} = ${0:value}"
-    ],
-    "description": "Shared constant"
   },
   "For Loop": {
     "prefix": [
@@ -285,7 +277,7 @@
       "fnmulti"
     ],
     "body": [
-      "fn ${1:name}(${2:params}) -> (${3:int}, ${4:int}) {",
+      "fn ${1:name}(${2:params}) -> (${3:i64}, ${4:i64}) {",
       "\treturn (${5:0}, ${0:0})",
       "}"
     ],
@@ -300,26 +292,10 @@
       "try {",
       "\t$0",
       "} catch (${1:e}) {",
-      "\tprint(\"Error: \" + ${1:e})",
+      "\tprint(\"Error:\", ${1:e})",
       "}"
     ],
     "description": "Try-catch block"
-  },
-  "Try-Catch-Panic": {
-    "prefix": [
-      "tryp",
-      "trycatchpanic"
-    ],
-    "body": [
-      "try {",
-      "\t$0",
-      "} catch (${1:e}) {",
-      "\tprint(\"Error: \" + ${1:e})",
-      "} catch panic {",
-      "\tprint(\"Runtime fault\")",
-      "}"
-    ],
-    "description": "Try-catch with panic handler"
   },
   "Class": {
     "prefix": [
@@ -328,12 +304,12 @@
     "body": [
       "class ${1:Name} {",
       "\t${2:field}: ${3:type}",
-      "\t",
-      "\tconstructor(${4:params}) {",
-      "\t\tthis.${2:field} = ${4:params}",
+      "",
+      "\tinit(${2:field}: ${3:type}) {",
+      "\t\tthis.${2:field} = ${2:field}",
       "\t}",
-      "\t",
-      "\t${5:method}() {",
+      "",
+      "\t${4:method}() {",
       "\t\t$0",
       "\t}",
       "}"
@@ -347,7 +323,7 @@
     ],
     "body": [
       "class ${1:Name} extends ${2:Base} {",
-      "\tconstructor(${3:params}) {",
+      "\tinit(${3:params}) {",
       "\t\tsuper(${4:args})",
       "\t\t$0",
       "\t}",
@@ -462,22 +438,22 @@
     ],
     "description": "Assert statement"
   },
-  "Assert Equal": {
+  "Expect Equal": {
     "prefix": [
-      "asserteq",
-      "aeq"
+      "expecteq",
+      "expectequal"
     ],
     "body": [
-      "assert_eq(${1:actual}, ${0:expected})"
+      "expectEqual(${1:actual}, ${0:expected})"
     ],
-    "description": "Assert equal"
+    "description": "Test that two values are equal"
   },
   "Defer": {
     "prefix": [
       "defer"
     ],
     "body": [
-      "defer ${0:cleanup()}"
+      "defer { ${0:cleanup()} }"
     ],
     "description": "Defer statement"
   },
@@ -512,9 +488,9 @@
       "jsonparse"
     ],
     "body": [
-      "var ${1:data} = Json.parse(${0:str})"
+      "var ${1:data} = JSON.parse<${2:Type}>(${0:text})"
     ],
-    "description": "Parse JSON string"
+    "description": "Parse JSON text into a type"
   },
   "JSON Stringify": {
     "prefix": [
@@ -522,27 +498,29 @@
       "stringify"
     ],
     "body": [
-      "Json.stringify(${0:obj})"
+      "JSON.stringify(${0:value})"
     ],
     "description": "Convert to JSON string"
   },
   "Await All": {
     "prefix": [
-      "awaitall"
+      "awaitall",
+      "taskall"
     ],
     "body": [
-      "await all [${0:tasks}]"
+      "Task.all(${0:tasks})"
     ],
-    "description": "Await all tasks"
+    "description": "Wait for all tasks and return their results"
   },
-  "Await Any": {
+  "Await First": {
     "prefix": [
-      "awaitany"
+      "awaitfirst",
+      "taskfirst"
     ],
     "body": [
-      "await any [${0:tasks}]"
+      "Task.first(${0:tasks})"
     ],
-    "description": "Await any task"
+    "description": "Wait for the first task and cancel the others"
   },
   "Type Alias": {
     "prefix": [
@@ -615,41 +593,15 @@
     ],
     "description": "Structured concurrency scope block"
   },
-  "Coro Monitor": {
-    "prefix": [
-      "coromonitor",
-      "Coro.monitor"
-    ],
-    "body": [
-      "var ${1:ch} = Coro.monitor(\"${2:name}\")",
-      "match ${1:ch}.recv() {",
-      "\tRecv.Value(${3:reason}) => print(\"exited: \" + ${3:reason}),",
-      "\tRecv.Closed => print(\"monitor closed\"),",
-      "\t_ => unreachable(),",
-      "}"
-    ],
-    "description": "Monitor a named coroutine via Coro global object"
-  },
-  "StringBuilder": {
-    "prefix": [
-      "sb",
-      "stringbuilder"
-    ],
-    "body": [
-      "var ${1:sb} = StringBuilder()",
-      "${1:sb}.append(${2:\"hello\"}).append(${3:\" world\"})",
-      "var ${4:result} = ${1:sb}.toString()"
-    ],
-    "description": "StringBuilder usage"
-  },
   "Await Timeout": {
     "prefix": [
-      "awaittimeout"
+      "awaittimeout",
+      "tasktimeout"
     ],
     "body": [
-      "${1:task}.awaitTimeout(${2:5000})"
+      "Task.timeout(${1:task}, ${2:5000})"
     ],
-    "description": "Await with timeout result (ms)"
+    "description": "Wait for a task with a time limit (ms)"
   },
   "Cluster Start": {
     "prefix": [
@@ -657,15 +609,17 @@
       "cluster.start"
     ],
     "body": [
+      "@entry(main)",
+      "",
       "import cluster",
       "",
-      "cluster.start({",
+      "cluster.start(cluster.ClusterConfig{",
       "\tname: \"${1:node1}\",",
-      "\tport: ${2:9000}",
+      "\tport: ${2:9000},",
       "})",
       "$0"
     ],
-    "description": "Start a cluster node"
+    "description": "Entry file that starts a cluster node"
   },
   "Go Named Task": {
     "prefix": [
@@ -683,8 +637,8 @@
       "re"
     ],
     "body": [
-      "var ${1:re} = /${2:pattern}/",
-      "if (${1:re}.test(${3:text})) {",
+      "const ${1:pattern} = re\"${2:[a-z]+}\"",
+      "if (${3:text}.contains(${1:pattern})) {",
       "\t$0",
       "}"
     ],
@@ -715,16 +669,12 @@
       "gochan"
     ],
     "body": [
-      "shared ${1:done} = Channel<${2:int}>()",
+      "const (${1:tx}, ${2:rx}) = Channel<${3:i64}>(1)",
       "go fn() {",
       "\t$0",
-      "\t${1:done}.send(${3:0})",
+      "\t_ = ${1:tx}.send(${4:0})",
       "}()",
-      "var ${4:result} = match ${1:done}.recv() {",
-      "\tRecv.Value(value) => value,",
-      "\tRecv.Closed => ${5:0},",
-      "\t_ => ${5:0},",
-      "}"
+      "var ${5:result} = ${2:rx}.recvOr(${6:0})"
     ],
     "description": "Coroutine with channel-based completion signal"
   },
@@ -737,7 +687,7 @@
       "\tgo fn() { $1 }()",
       "\tgo fn() { $2 }()",
       "\t$0",
-      "} // all goroutines joined here",
+      "} // all tasks have ended here",
       ""
     ],
     "description": "Structured concurrency scope that waits for all children"
@@ -747,40 +697,28 @@
       "awaitt"
     ],
     "body": [
-      "match ${1:task}.awaitTimeout(${2:5000}) {",
-      "\tTaskResult.Success(${3:value}) => $0,",
-      "\tTaskResult.Timeout => print(\"timeout\"),",
-      "\tTaskResult.Cancelled => print(\"cancelled\"),",
-      "\tTaskResult.Failed(${4:err}) => print(${4:err}),",
-      "\tTaskResult.Pending => unreachable(),",
+      "try {",
+      "\tconst ${3:value} = Task.timeout(${1:task}, ${2:5000})",
+      "\t$0",
+      "} catch (e: Timeout) {",
+      "\tprint(\"timeout\")",
       "}"
     ],
-    "description": "await with timeout result handling"
+    "description": "Wait for a task and handle the timeout"
   },
-  "Result Match": {
+  "Null Check": {
     "prefix": [
-      "resultmatch"
+      "nullcheck",
+      "ifnull"
     ],
     "body": [
-      "match (${1:result}) {",
-      "\tResult.Ok(${2:value}) => ${3:handle_ok},",
-      "\tResult.Err(${4:e}) => ${0:handle_err},",
+      "if (${1:value} != null) {",
+      "\t$2",
+      "} else {",
+      "\t$0",
       "}"
     ],
-    "description": "Match on Result<T, E>"
-  },
-  "Nullable Match": {
-    "prefix": [
-      "nullablematch",
-      "optionmatch"
-    ],
-    "body": [
-      "match (${1:value}) {",
-      "\tnull => ${2:handle_null},",
-      "\t_ => ${0:handle_value},",
-      "}"
-    ],
-    "description": "Match on nullable value"
+    "description": "Branch on a nullable value"
   },
   "Benchmark": {
     "prefix": [
@@ -788,11 +726,11 @@
     ],
     "body": [
       "fn ${1:bench_name}() {",
-      "\tvar start = time.monotonic()",
+      "\tconst start = time.monotonic()",
       "\tfor (var i = 0; i < ${2:1000000}; i++) {",
       "\t\t$0",
       "\t}",
-      "\tprint(\"${1:bench_name}: \" + (time.monotonic() - start) + \"ms\")",
+      "\tprint(\"${1:bench_name}:\", time.monotonic() - start, \"ms\")",
       "}"
     ],
     "description": "Simple microbenchmark loop"
@@ -802,7 +740,7 @@
       "fsread"
     ],
     "body": [
-      "var ${1:text} = io.readFile(${0:\"path\"})"
+      "var ${1:text} = io.readFile(Path(${0:\"path\"}))"
     ],
     "description": "Read entire file as string"
   },
@@ -811,7 +749,7 @@
       "fswrite"
     ],
     "body": [
-      "io.writeFile(${1:\"path\"}, ${0:text})"
+      "io.writeFile(Path(${1:\"path\"}), ${0:text})"
     ],
     "description": "Write string to file"
   },
@@ -826,17 +764,6 @@
     ],
     "description": "Struct definition"
   },
-  "Function with in param": {
-    "prefix": [
-      "fnin"
-    ],
-    "body": [
-      "fn ${1:name}(${2:v}: in ${3:StructType}) -> ${4:()} {",
-      "\t$0",
-      "}"
-    ],
-    "description": "Function with readonly struct reference parameter"
-  },
   "Function with ref param": {
     "prefix": [
       "fnref"
@@ -850,27 +777,26 @@
   },
   "For Range": {
     "prefix": [
-      "forto",
       "forrange"
     ],
     "body": [
-      "for (var ${1:i} = ${2:0} to ${3:10}) {",
+      "for (${1:i} in ${2:0}..${3:10}) {",
       "\t$0",
       "}"
     ],
-    "description": "For-to range loop"
+    "description": "Loop over a range"
   },
-  "Operator Overload": {
+  "Comparison Operator": {
     "prefix": [
       "operator",
       "opoverload"
     ],
     "body": [
-      "operator ${1:+}(${2:other}: ${3:Self}) -> ${3:Self} {",
-      "\t$0",
+      "operator ${1:==}(a: ${2:Name}, b: ${2:Name}) -> bool {",
+      "\treturn ${0:a.id == b.id}",
       "}"
     ],
-    "description": "Operator overload"
+    "description": "Operator == or < of a type"
   },
   "Interface Implementation": {
     "prefix": [
@@ -894,9 +820,9 @@
     "body": [
       "class ${1:Box}<${2:T}> {",
       "\tvalue: ${2:T}",
-      "\t",
-      "\tconstructor(value: ${2:T}) {",
-      "\t\tthis.value = value",
+      "",
+      "\tinit(value: move ${2:T}) {",
+      "\t\tthis.value = move value",
       "\t}",
       "\t$0",
       "}"
@@ -909,8 +835,9 @@
       "fngeneric"
     ],
     "body": [
-      "fn ${1:identity}<${2:T}>(${3:x}: ${2:T}) -> ${2:T} {",
+      "fn ${1:identity}<${2:T}>(${3:x}: move ${2:T}) -> ${2:T} {",
       "\t$0",
+      "\treturn ${3:x}",
       "}"
     ],
     "description": "Generic function"
@@ -921,11 +848,11 @@
       "fngenericconstraint"
     ],
     "body": [
-      "fn ${1:max}<${2:T}: ${3:Comparable}>(${4:a}: ${2:T}, ${5:b}: ${2:T}) -> ${2:T} {",
+      "fn ${1:max}<${2:T}: ${3:Comparable}>(${4:a}: move ${2:T}, ${5:b}: move ${2:T}) -> ${2:T} {",
       "\t$0",
       "}"
     ],
-    "description": "Generic function with single interface/class constraint"
+    "description": "Generic function with a constraint"
   },
   "Generic Function with Multi Constraint": {
     "prefix": [
@@ -933,25 +860,12 @@
       "fngenericmulti"
     ],
     "body": [
-      "fn ${1:process}<${2:T}: ${3:Comparable} & ${4:Hashable}>(${5:item}: ${2:T}) -> ${2:T} {",
+      "fn ${1:process}<${2:T}: ${3:Comparable} & ${4:Hashable}>(${5:item}: move ${2:T}) -> ${2:T} {",
       "\t$0",
       "\treturn ${5:item}",
       "}"
     ],
     "description": "Generic function with multiple constraints (T: A & B)"
-  },
-  "Generic Function with Class Bound": {
-    "prefix": [
-      "fngcb",
-      "fngenericclassbound"
-    ],
-    "body": [
-      "fn ${1:describe}<${2:T}: ${3:Animal}>(${4:a}: ${2:T}) -> ${5:string} {",
-      "\t$0",
-      "\treturn ${4:a}.${6:name}",
-      "}"
-    ],
-    "description": "Generic function bounded by a class (T must be subclass of BaseClass)"
   },
   "Open Class": {
     "prefix": [

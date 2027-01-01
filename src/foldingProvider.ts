@@ -3,7 +3,7 @@ import { scanQuotedLiteral } from './quotedLiteralScanner';
 
 /**
  * Folding provider for Xray source. Quoted literals are scanned with the same
- * six-prefix, variable-quote contract as the Markdown preview helper.
+ * prefix and variable-quote contract as the Markdown preview helper.
  */
 export class XrayFoldingRangeProvider implements vscode.FoldingRangeProvider {
     provideFoldingRanges(document: vscode.TextDocument): vscode.FoldingRange[] {

@@ -5,8 +5,8 @@
  */
 
 import {
-    KEYWORDS, LITERALS,
-    BUILTIN_FUNCTIONS, BUILTIN_TYPES, PRIMITIVE_TYPES
+    KEYWORDS, LITERALS, isContextualKeyword,
+    BUILTIN_FUNCTIONS, BUILTIN_TYPES, JSON_TYPES, PRIMITIVE_TYPES
 } from './xrayLanguage';
 import { scanQuotedLiteral } from './quotedLiteralScanner';
 
@@ -29,8 +29,8 @@ function tokenize(code: string): Token[] {
     while (i < len) {
         const c = code[i];
 
-        // Xray's six quoted-literal prefix families share one delimiter
-        // contract. Scan them before identifiers so br/cr are atomic prefixes.
+        // Xray's quoted-literal prefix families share one delimiter contract.
+        // Scan them before identifiers so br/cr/re are atomic prefixes.
         const quoted = scanQuotedLiteral(code, i);
         if (quoted) {
             tokens.push({ type: 'string', value: code.slice(i, quoted.end) });
@@ -98,13 +98,11 @@ function tokenize(code: string): Token[] {
             let j = i;
             while (j < len && /[a-zA-Z0-9_]/.test(code[j])) j++;
             const word = code.slice(i, j);
-            // `open` is a modifier only in front of `class`; elsewhere it is a name.
-            const opensClass = word === 'open' && /^\s+class\b/.test(code.slice(j));
-            if (KEYWORDS.has(word) || opensClass) {
+            if (KEYWORDS.has(word) || isContextualKeyword(code, i)) {
                 tokens.push({ type: 'keyword', value: word });
             } else if (LITERALS.has(word)) {
                 tokens.push({ type: 'literal', value: word });
-            } else if (BUILTIN_FUNCTIONS.has(word) || BUILTIN_TYPES.has(word) || PRIMITIVE_TYPES.has(word)) {
+            } else if (isBuiltin(code, word, i, j)) {
                 tokens.push({ type: 'builtin', value: word });
             } else {
                 tokens.push({ type: 'text', value: word });
@@ -118,6 +116,15 @@ function tokenize(code: string): Token[] {
     }
 
     return tokens;
+}
+
+/** A name after a dot is a member, and only a call names a built-in function. */
+function isBuiltin(code: string, word: string, start: number, end: number): boolean {
+    if (code[start - 1] === '.') {
+        return JSON_TYPES.has(word) && /\bJSON\.$/.test(code.slice(Math.max(0, start - 6), start));
+    }
+    return BUILTIN_TYPES.has(word) || PRIMITIVE_TYPES.has(word)
+        || (BUILTIN_FUNCTIONS.has(word) && /^\s*\(/.test(code.slice(end, end + 8)));
 }
 
 function escapeHtml(s: string): string {

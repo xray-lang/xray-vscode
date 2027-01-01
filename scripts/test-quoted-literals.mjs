@@ -19,8 +19,8 @@ assert.equal(collisionSpan.quoteCount, 4);
 assert.equal(collisionSpan.prefix, 'br');
 assert.equal(collisionSpan.end, collision.length);
 
-for (const source of ['"x"', 'r"x"', 'b"x"', 'br"x"', 'c"x"', 'cr"x"',
-                      '""', 'r""', 'b""', 'br""', 'c""', 'cr""']) {
+for (const source of ['"x"', 'r"x"', 'b"x"', 'br"x"', 'c"x"', 'cr"x"', 're"x"',
+                      '""', 'r""', 'b""', 'br""', 'c""', 'cr""', 're""']) {
     const span = scanQuotedLiteral(source, 0);
     assert.ok(span?.closed, source);
     assert.equal(span.end, source.length, source);
@@ -30,6 +30,11 @@ for (const [source, start] of [['bravo"x"', 0], ['create"x"', 0], ['abc"x"', 2]]
     assert.equal(scanQuotedLiteral(source, start), null, source);
 }
 assert.equal(scanQuotedLiteral('(br"x")', 1)?.end, 6);
+
+// A regex literal is raw: a backslash does not escape the closing quote, and
+// `${` does not start an expression.
+assert.equal(scanQuotedLiteral('re"\\" + "a"', 0)?.end, 5);
+assert.equal(scanQuotedLiteral('re"^a${" + "}"', 0)?.end, 8);
 
 const nested = '"outer ${fn(r"""\ninner " quote\n""")} tail"';
 assert.equal(scanQuotedLiteral(nested, 0)?.end, nested.length);

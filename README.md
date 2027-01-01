@@ -85,6 +85,10 @@ Then press **F5** in VS Code to launch the Extension Development Host.
 Use `Cmd/Ctrl+Shift+Alt+R` inside the dev host to restart the language
 server after rebuilding the native `xray` binary.
 
+`npm run test:snippets` checks every snippet with a compiler. It runs the
+executable in `XRAY_BIN`, or `build/xray` of the compiler repository in
+`XRAY_ROOT` (`../xray` by default).
+
 ## Configuration
 
 All settings live under the `xray.*` namespace.
@@ -191,14 +195,16 @@ Add debug configurations to `.vscode/launch.json`:
 | `class` | Class definition |
 | `classex` | Class with inheritance |
 | `for` | For-in loop |
+| `forrange` | Loop over a range |
 | `forc` | C-style for loop |
 | `if` / `ife` | If / if-else statement |
 | `match` | Match expression |
-| `try` / `tryf` | Try-catch / try-catch-finally |
+| `try` | Try-catch block |
 | `go` / `gon` | Coroutine / coroutine with variable |
-| `chan` | Channel declaration |
+| `chan` | Create the two ends of a channel |
 | `select` | Select statement |
 | `defer` | Defer statement |
+| `test` | Test function |
 | `import` | Import statement |
 | `httpserver` | HTTP server template |
 | `main` | Main function template |

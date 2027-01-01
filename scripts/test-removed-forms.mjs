@@ -34,4 +34,16 @@ assert.equal(scopeOf('types', 'BigInt'), undefined);
 assert.doesNotMatch(highlightXray('BigInt'), /hljs-built_in/);
 assert.match(highlightXray('12n'), /hljs-number">12<\/span>n/);
 
-console.log('closed classes and removed BigInt are reflected in highlighting and snippets');
+// Words of former declarations, modes, literals and built-ins are ordinary names.
+for (const word of ['shared', 'owned', 'linked', 'supervisor', 'cancelled', 'out', 'default',
+                    'constructor', 'panic', 'int', 'float', 'byte', 'dump', 'assert_eq',
+                    'Json', 'StringBuilder', 'Result', 'Coro', 'NetConn']) {
+    for (const group of ['keywords', 'types', 'functions']) {
+        const scope = scopeOf(group, `${word}(value)`);
+        assert.ok(scope === undefined || scope === 'entity.name.function.xray', `${word} ${scope}`);
+    }
+    assert.doesNotMatch(highlightXray(`${word}(value)`), /hljs-/, word);
+}
+assert.equal(scopeOf('strings', ' /a/'), undefined);
+
+console.log('removed forms are ordinary names in highlighting');
