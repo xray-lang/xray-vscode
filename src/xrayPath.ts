@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
  * extension's bundled binary.
  *
  * Priority:
- *   1. Explicit setting (`xray.lsp.path` / `xray.debug.path`)
+ *   1. Explicit setting `xray.lsp.path`
  *   2. Bundled binary in `<extension>/bin/xray(.exe)`
  *   3. `xray` on PATH (resolved lazily by the OS when spawning)
  */
@@ -19,8 +19,6 @@ export interface XrayPathResult {
     /** true when the file was found on disk and is executable. */
     verified: boolean;
 }
-
-export type XraySettingKey = 'xray.lsp.path' | 'xray.debug.path';
 
 function isExecutable(p: string): boolean {
     try {
@@ -39,13 +37,10 @@ export function binaryName(): string {
     return process.platform === 'win32' ? 'xray.exe' : 'xray';
 }
 
-export function resolveXrayPath(
-    context: vscode.ExtensionContext,
-    settingKey: XraySettingKey
-): XrayPathResult {
+export function resolveXrayPath(context: vscode.ExtensionContext): XrayPathResult {
     // 1. Explicit user setting
     const cfg = vscode.workspace.getConfiguration();
-    const explicit = cfg.get<string>(settingKey, '').trim();
+    const explicit = cfg.get<string>('xray.lsp.path', '').trim();
     if (explicit) {
         return {
             path: explicit,

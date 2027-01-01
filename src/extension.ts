@@ -1,18 +1,15 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import * as net from 'net';
 import {
     LanguageClient,
     LanguageClientOptions,
     ServerOptions,
     State,
-    StreamInfo,
     TransportKind
 } from 'vscode-languageclient/node';
-import { registerDebugProviders } from './debugAdapter';
 import { resolveXrayPath } from './xrayPath';
 import { highlightXray } from './markdownHighlighter';
-import { XrayFoldingRangeProvider } from './foldingProvider';
+import { chosenServerSettings } from './serverSettings';
 
 // ---------------------------------------------------------------------------
 // Shell quoting
@@ -39,13 +36,12 @@ let client: LanguageClient | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
 let traceChannel: vscode.OutputChannel | undefined;
 let statusItem: vscode.LanguageStatusItem | undefined;
-let debugOutputChannel: vscode.OutputChannel | undefined;
 let extensionContext: vscode.ExtensionContext | undefined;
-let intentionalStop = false;
 let runTerminal: vscode.Terminal | undefined;
-let autoRestartAttempts = 0;
-const MAX_AUTO_RESTART_ATTEMPTS = 5;
-const AUTO_RESTART_BASE_DELAY_MS = 1000;
+/** How often a server that exits is started again within three minutes. */
+const RESTARTS = 4;
+/** Settings that only a new server process can take over. */
+const RESTART_KEYS = ['xray.lsp.path', 'xray.lsp.env', 'xray.lsp.autoRestart'];
 
 // ---------------------------------------------------------------------------
 // Activation
@@ -66,10 +62,8 @@ const AUTO_RESTART_BASE_DELAY_MS = 1000;
 //   - Anything that may hang (LSP startup, network, child processes, etc.)
 //     must be fired off with `void ...catch(handle)` and run in the
 //     background.
-//   - Synchronous setup (command/menu/provider registration) must come
-//     first and never throw uncaught — wrap risky registrations in try/catch
-//     so a failure in one subsystem does not prevent the others from being
-//     registered.
+//   - Synchronous setup (command and menu registration) must come first and
+//     never throw uncaught.
 //
 // This rule was learned the hard way: in xray-vscode 1.0.x prior to 1.0.3,
 // activate() awaited LSP startup. On hosts where the language server bound
@@ -87,68 +81,14 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(outputChannel, traceChannel);
 
     createStatusItem(context);
-    // Register commands first so a failure in debug provider setup
-    // (e.g. host editors that don't support some debug APIs) cannot
-    // prevent xray.runFile from being registered.
     registerCommands(context);
 
     context.subscriptions.push(
-        vscode.languages.registerFoldingRangeProvider(
-            { language: 'xray', scheme: 'file' },
-            new XrayFoldingRangeProvider()
-        )
-    );
-
-    try {
-        debugOutputChannel = registerDebugProviders(context);
-    } catch (err) {
-        outputChannel.appendLine(
-            `[xray] debug provider registration failed: ${stringifyError(err)}`
-        );
-    }
-
-    // Restart LSP on relevant config changes.
-    context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(async (e) => {
-            // Settings that require a full LSP restart (binary / transport change).
-            const restartKeys = [
-                'xray.lsp.path',
-                'xray.lsp.transport',
-                'xray.lsp.tcp.port',
-                'xray.lsp.args',
-                'xray.lsp.env',
-                'xray.lsp.trace.server'
-            ];
-            if (restartKeys.some((k) => e.affectsConfiguration(k))) {
-                // Full restart — the new server will pick up all latest settings.
+            if (RESTART_KEYS.some((k) => e.affectsConfiguration(k))) {
                 await restartLsp();
-            } else {
-                // Settings that can be hot-reloaded via workspace/didChangeConfiguration.
-                const hotKeys = [
-                    'xray.diagnostics.enabled',
-                    'xray.diagnostics.debounceMs',
-                    'xray.completion.autoImport',
-                    'xray.completion.maxItems',
-                    'xray.analysis.typeChecking',
-                    'xray.format.tabSize',
-                    'xray.format.insertSpaces',
-                    'xray.format.alignMatchArms',
-                    'xray.format.alignEnumValues',
-                    'xray.format.alignStructFields',
-                    'xray.format.alignTrailingComments',
-                    'xray.format.maxLineLength',
-                    'xray.format.wrapLongLines',
-                    'xray.format.multilineTrailingComma',
-                    'xray.inlayHints.typeAnnotations',
-                    'xray.inlayHints.parameterNames'
-                ];
-                if (client && hotKeys.some((k) => e.affectsConfiguration(k))) {
-                    void client.sendNotification('workspace/didChangeConfiguration', {
-                        settings: buildInitializationOptions(
-                            vscode.workspace.getConfiguration('xray')
-                        )
-                    });
-                }
+            } else if (e.affectsConfiguration('xray.diagnostics') || e.affectsConfiguration('xray.format')) {
+                sendSettings();
             }
             if (e.affectsConfiguration('xray.server.showStatusBar')) {
                 toggleStatusItem();
@@ -210,12 +150,15 @@ async function startLsp(): Promise<void> {
         return;
     }
     if (client) {
-        // Already running.
-        return;
+        if (client.state !== State.Stopped) {
+            return;
+        }
+        // The library gave up on a server that kept exiting.
+        client = undefined;
     }
 
     const cfg = vscode.workspace.getConfiguration('xray');
-    const resolved = resolveXrayPath(extensionContext, 'xray.lsp.path');
+    const resolved = resolveXrayPath(extensionContext);
     outputChannel.appendLine(
         `[xray-lsp] Using xray binary: ${resolved.path} (source=${resolved.source}, verified=${resolved.verified})`
     );
@@ -228,66 +171,26 @@ async function startLsp(): Promise<void> {
         return;
     }
 
-    const extraArgs = cfg.get<string[]>('lsp.args', []);
     const extraEnv = cfg.get<Record<string, string>>('lsp.env', {});
-    const transport = cfg.get<'stdio' | 'tcp'>('lsp.transport', 'stdio');
-    const tcpPort = cfg.get<number>('lsp.tcp.port', 7711);
-
-    let serverOptions: ServerOptions;
-    if (transport === 'tcp') {
-        serverOptions = () =>
-            new Promise<StreamInfo>((resolve, reject) => {
-                const socket = net.connect({ host: '127.0.0.1', port: tcpPort }, () => {
-                    resolve({ reader: socket, writer: socket });
-                });
-                socket.once('error', reject);
-            });
-    } else {
-        const runOptions = {
-            command: resolved.path,
-            args: ['lsp', '--stdio', ...extraArgs],
-            transport: TransportKind.stdio,
-            options: {
-                env: { ...process.env, ...extraEnv }
-            }
-        };
-        serverOptions = { run: runOptions, debug: runOptions };
-    }
+    const run = {
+        command: resolved.path,
+        args: ['lsp'],
+        transport: TransportKind.stdio, // Adds --stdio
+        options: { env: { ...process.env, ...extraEnv } }
+    };
+    const serverOptions: ServerOptions = { run, debug: run };
 
     const clientOptions: LanguageClientOptions = {
-        documentSelector: [
-            { scheme: 'file', language: 'xray' },
-            { scheme: 'untitled', language: 'xray' }
-        ],
-        synchronize: {
-            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.xr'),
-            configurationSection: 'xray'
-        },
+        // The server finds a program by its files, so a text without one is not for it.
+        documentSelector: [{ scheme: 'file', language: 'xray' }],
         outputChannel,
         traceOutputChannel: traceChannel,
-        initializationOptions: buildInitializationOptions(cfg),
-        middleware: {
-            // Route errors to the output channel; no console spam.
-            provideCompletionItem: async (document, position, context, token, next) => {
-                try {
-                    return await next(document, position, context, token);
-                } catch (err) {
-                    traceChannel!.appendLine(`[completion] error: ${stringifyError(err)}`);
-                    throw err;
-                }
-            },
-            provideDocumentFormattingEdits: async (document, options, token, next) => {
-                try {
-                    return await next(document, options, token);
-                } catch (err) {
-                    traceChannel!.appendLine(`[format] error: ${stringifyError(err)}`);
-                    throw err;
-                }
-            }
-        }
+        // The client library starts a server again that exits by itself.
+        connectionOptions: { maxRestartCount: cfg.get<boolean>('lsp.autoRestart', true) ? RESTARTS : 0 }
     };
 
-    client = new LanguageClient('xray-lsp', 'Xray Language Server', serverOptions, clientOptions);
+    // The library reads `<id>.trace.server`, so the id is the prefix of our setting.
+    client = new LanguageClient('xray.lsp', 'Xray Language Server', serverOptions, clientOptions);
 
     client.onDidChangeState((e) => {
         switch (e.newState) {
@@ -296,15 +199,14 @@ async function startLsp(): Promise<void> {
                 break;
             case State.Running:
                 setStatus('Running', 'Ready');
+                sendSettings();
                 break;
             case State.Stopped:
                 setStatus('Stopped', '');
-                handleUnexpectedStop();
                 break;
         }
     });
 
-    intentionalStop = false;
     setStatus('Starting', '');
     try {
         await client.start();
@@ -320,7 +222,6 @@ async function stopLsp(): Promise<void> {
     if (!client) {
         return;
     }
-    intentionalStop = true;
     try {
         await client.stop();
     } catch (err) {
@@ -332,59 +233,11 @@ async function stopLsp(): Promise<void> {
 
 async function restartLsp(): Promise<void> {
     await stopLsp();
-    intentionalStop = false;
-    autoRestartAttempts = 0;
     try {
         await startLsp();
     } catch (err) {
         handleStartupFailure(err);
     }
-}
-
-function handleUnexpectedStop(): void {
-    if (intentionalStop) {
-        return;
-    }
-    // Clear stale client reference so startLsp() can proceed.
-    client = undefined;
-
-    const autoRestart = vscode.workspace
-        .getConfiguration('xray')
-        .get<boolean>('lsp.autoRestart', true);
-    if (!autoRestart) {
-        outputChannel?.appendLine('[xray-lsp] server stopped; autoRestart is disabled');
-        return;
-    }
-    if (autoRestartAttempts >= MAX_AUTO_RESTART_ATTEMPTS) {
-        outputChannel?.appendLine(
-            `[xray-lsp] server stopped; giving up after ${autoRestartAttempts} restart attempts`
-        );
-        vscode.window
-            .showErrorMessage(
-                `Xray language server crashed ${autoRestartAttempts} times. Please check the log.`,
-                'Show Log'
-            )
-            .then((pick) => {
-                if (pick === 'Show Log') {
-                    outputChannel?.show(true);
-                }
-            });
-        return;
-    }
-
-    autoRestartAttempts++;
-    const delay = AUTO_RESTART_BASE_DELAY_MS * Math.pow(2, autoRestartAttempts - 1);
-    outputChannel?.appendLine(
-        `[xray-lsp] server stopped unexpectedly; restarting in ${delay}ms (attempt ${autoRestartAttempts}/${MAX_AUTO_RESTART_ATTEMPTS})`
-    );
-    setTimeout(async () => {
-        try {
-            await startLsp();
-            autoRestartAttempts = 0;
-        } catch (err) {
-            handleStartupFailure(err);
-        }
-    }, delay);
 }
 
 function handleStartupFailure(err: unknown): void {
@@ -406,37 +259,17 @@ function handleStartupFailure(err: unknown): void {
         });
 }
 
-function buildInitializationOptions(cfg: vscode.WorkspaceConfiguration): Record<string, unknown> {
-    return {
-        xray: {
-            diagnostics: {
-                enabled: cfg.get<boolean>('diagnostics.enabled', true),
-                debounceMs: cfg.get<number>('diagnostics.debounceMs', 300)
-            },
-            completion: {
-                autoImport: cfg.get<boolean>('completion.autoImport', false),
-                maxItems: cfg.get<number>('completion.maxItems', 100)
-            },
-            analysis: {
-                typeChecking: cfg.get<boolean>('analysis.typeChecking', true)
-            },
-            format: {
-                tabSize: cfg.get<number>('format.tabSize', 4),
-                insertSpaces: cfg.get<boolean>('format.insertSpaces', true),
-                alignMatchArms: cfg.get<boolean>('format.alignMatchArms', false),
-                alignEnumValues: cfg.get<boolean>('format.alignEnumValues', false),
-                alignStructFields: cfg.get<boolean>('format.alignStructFields', false),
-                alignTrailingComments: cfg.get<boolean>('format.alignTrailingComments', false),
-                maxLineLength: cfg.get<number>('format.maxLineLength', 100),
-                wrapLongLines: cfg.get<boolean>('format.wrapLongLines', false),
-                multilineTrailingComma: cfg.get<boolean>('format.multilineTrailingComma', true)
-            },
-            inlayHints: {
-                typeAnnotations: cfg.get<boolean>('inlayHints.typeAnnotations', true),
-                parameterNames: cfg.get<boolean>('inlayHints.parameterNames', true)
-            }
-        }
-    };
+/** Tell the server what the user chose; for the rest it uses the project's xray.toml. */
+function sendSettings(): void {
+    if (!client || !extensionContext || client.state !== State.Running) {
+        return;
+    }
+    const cfg = vscode.workspace.getConfiguration();
+    const keys = Object.keys(extensionContext.extension.packageJSON.contributes.configuration.properties);
+    const settings = chosenServerSettings(keys, (key) => cfg.inspect(key));
+    client.sendNotification('workspace/didChangeConfiguration', { settings }).catch((err) => {
+        outputChannel?.appendLine(`[xray-lsp] the settings were not sent: ${stringifyError(err)}`);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -509,9 +342,6 @@ function registerCommands(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand('xray.showServerLog', () => {
             outputChannel?.show(true);
         }),
-        vscode.commands.registerCommand('xray.showDebugLog', () => {
-            debugOutputChannel?.show(true);
-        }),
         vscode.commands.registerCommand('xray.runFile', async () => {
             const editor = vscode.window.activeTextEditor;
             if (!editor) {
@@ -527,7 +357,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
             }
             const filePath = editor.document.uri.fsPath;
             const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? path.dirname(filePath);
-            const resolved = resolveXrayPath(extensionContext!, 'xray.lsp.path');
+            const resolved = resolveXrayPath(extensionContext!);
             if (runTerminal && runTerminal.exitStatus !== undefined) {
                 runTerminal.dispose();
                 runTerminal = undefined;
@@ -555,24 +385,15 @@ async function buildDiagnosticDocument(): Promise<string> {
     if (!ctx) {
         return '# Xray diagnostics\n\nExtension not activated.';
     }
-    const lsp = resolveXrayPath(ctx, 'xray.lsp.path');
-    const dap = resolveXrayPath(ctx, 'xray.debug.path');
+    const lsp = resolveXrayPath(ctx);
     const vsc = vscode.version;
     const extVersion = vscode.extensions.getExtension('xray-lang.xray-lang')?.packageJSON.version;
     const folders = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
-    const cfg = vscode.workspace.getConfiguration('xray');
-    const serialized = JSON.stringify(
-        {
-            'xray.lsp.transport': cfg.get('lsp.transport'),
-            'xray.lsp.trace.server': cfg.get('lsp.trace.server'),
-            'xray.debug.trace': cfg.get('debug.trace'),
-            'xray.debug.console': cfg.get('debug.console'),
-            'xray.analysis.typeChecking': cfg.get('analysis.typeChecking'),
-            'xray.diagnostics.enabled': cfg.get('diagnostics.enabled')
-        },
-        null,
-        2
+    const all = vscode.workspace.getConfiguration();
+    const keys = Object.keys(ctx.extension.packageJSON.contributes.configuration.properties).filter(
+        (key) => key !== 'xray.lsp.env' // May hold what nobody wants in a bug report
     );
+    const serialized = JSON.stringify(Object.fromEntries(keys.map((key) => [key, all.get(key)])), null, 2);
     return [
         '# Xray Diagnostic Info',
         '',
@@ -583,13 +404,13 @@ async function buildDiagnosticDocument(): Promise<string> {
         '',
         '## Resolved binaries',
         '```json',
-        JSON.stringify({ lsp, dap }, null, 2),
+        JSON.stringify({ lsp }, null, 2),
         '```',
         '',
         '## Workspace folders',
         folders.length > 0 ? folders.map((f) => `- ${f}`).join('\n') : '_(none)_',
         '',
-        '## Selected settings',
+        '## Settings',
         '```json',
         serialized,
         '```',

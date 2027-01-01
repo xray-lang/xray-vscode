@@ -1,7 +1,6 @@
 // esbuild bundler for the Xray VS Code extension.
 // Produces:
-//   out/extension.js  - main activation entry (DAP is registered via
-//                       DebugAdapterDescriptorFactory inside the extension)
+//   out/extension.js  - main activation entry
 //
 // Usage:
 //   node esbuild.config.mjs           # one-shot production bundle

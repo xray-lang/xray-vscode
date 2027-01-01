@@ -2,6 +2,31 @@
 
 All notable changes to the Xray VS Code extension are documented in this file.
 
+## Unreleased
+
+### Changed
+- The language server is the compiler itself: it answers in programs with
+  mistakes, finds references and renames in the whole workspace, and completes
+  unfinished statements.
+- The server learns only the settings that you chose. The defaults of the editor
+  no longer replace the `[lsp]` table of a project's `xray.toml`.
+- `xray.format.alignMatchArms` is now `xray.format.alignBranchArrows`. Under its
+  former name the setting never reached the formatter.
+- The indentation of Xray files is the editor's: `editor.tabSize` and
+  `editor.insertSpaces`.
+- The extension starts when an Xray file is opened, not with every window.
+
+### Fixed
+- `xray.lsp.trace.server` had no effect.
+- A server that stopped by itself was started twice.
+
+### Removed
+- Debugging: the compiler has no debug adapter at present.
+- The settings `xray.lsp.transport`, `xray.lsp.tcp.port` and `xray.lsp.args`.
+  The server talks over its standard streams only and takes no arguments.
+- The settings `xray.completion.*`, `xray.analysis.*` and `xray.inlayHints.*`,
+  which the server does not have.
+
 ## 1.4.0 – 2026-07-19
 
 Bundled Xray runtime: **0.9.1**

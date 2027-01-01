@@ -79,9 +79,9 @@ command dispatch path down with it.
 1. `activate()` does *only* synchronous registration plus fire-and-forget
    background work. Never `await` anything that could outlive a few
    milliseconds.
-2. Register commands before any optional subsystem (debug providers, LSP,
-   file watchers). If an optional subsystem throws, isolate it in
-   `try/catch` so it cannot prevent the rest of activation.
+2. Register commands before any optional subsystem, such as the language
+   server. If an optional subsystem throws, isolate it in `try/catch` so it
+   cannot prevent the rest of activation.
 3. When debugging "the button does nothing" reports, the very first probe
    to add is one immediately after the `activate()` body's `return` — if
    that probe never runs, you are looking at this class of bug.
@@ -98,8 +98,8 @@ new = old + 'oe.window.showInformationMessage("[XRAY] activate");'
 ```
 
 Then add probes before/after every suspected blocker (`registerCommands`,
-`registerDebugProviders`, `startLsp`, etc.) and a probe inside the relevant
-command handler. The first probe that *fails* to fire pinpoints the stall.
+`startLsp`, etc.) and a probe inside the relevant command handler. The first
+probe that *fails* to fire pinpoints the stall.
 
 A `getCommands(true)` probe at the end of activation is decisive — it
 distinguishes "commands not registered" from "commands registered but UI

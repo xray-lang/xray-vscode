@@ -136,6 +136,35 @@ jobs:
           path: '*.vsix'
           retention-days: 30
 
+  test:
+    name: Use the package in a new VS Code
+    runs-on: ubuntu-latest
+    needs: package
+    steps:
+      - name: Checkout
+        run: |
+          git init .
+          git remote add origin https://github.com/xray-lang/xray-vscode.git
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: xray-lang-linux-x64
+
+      - name: Install VS Code
+        run: |
+          curl -fsSL 'https://update.code.visualstudio.com/latest/linux-deb-x64/stable' -o /tmp/code.deb
+          sudo apt-get update
+          sudo apt-get install -y /tmp/code.deb xvfb
+
+      - name: Test
+        run: xvfb-run -a node scripts/test-vsix.mjs xray-lang-linux-x64-*.vsix
+
   package_universal:
     name: Package (universal)
     runs-on: ubuntu-latest
@@ -178,7 +207,7 @@ jobs:
   publish:
     name: Publish to Marketplace
     runs-on: ubuntu-latest
-    needs: [package, package_universal]
+    needs: [package, package_universal, test]
     if: github.event_name == 'push' || github.event_name == 'repository_dispatch' || inputs.dry_run != 'true'
     environment: marketplace
     steps:

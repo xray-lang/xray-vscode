@@ -4,6 +4,8 @@ test/**
 tests/**
 scripts/**
 .github/**
+.cursor/**
+icons/concepts/**
 .vscode/**
 .vscode-test/**
 .git/**

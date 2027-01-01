@@ -2,32 +2,21 @@
 
 Full-featured VS Code support for the [Xray programming language](https://www.xray-lang.org) — a lightweight typed scripting language with native concurrency.
 
-This extension ships with a bundled `xray` binary that provides both the Language Server (LSP) and the Debug Adapter (DAP), so everything works out of the box.
+This extension ships with the `xray` executable. Its language server uses the same compiler as `xray check` and `xray fmt`, so the editor and the command line always agree.
 
 ## Features
 
 ### Editor
 
 - **Syntax highlighting** — keywords, types, strings, comments, decorators, coroutine syntax, and Markdown fenced code blocks (` ```xray `)
-- **Code completion** — context-aware suggestions for keywords, built-in functions, standard library modules, imported symbols, class/enum members, and method signatures
-- **Hover information** — function signatures, parameter types, and documentation
-- **Go to Definition** — jump to the definition of functions, classes, variables, and imports
-- **Find References** — locate all usages of a symbol across the document
-- **Document Symbols** — outline view of all symbols (functions, classes, enums, etc.)
-- **Rename Symbol** — safe rename with all references updated
-- **Code Formatting** — automatic code formatting
-- **Inlay Hints** — inferred type annotations and parameter name hints
+- **Diagnostics** — the errors of the compiler, updated while you type, also in the files that import the one you edit
+- **Code completion** — members of a value, names in scope, exports of a module and the keywords that fit, also in an unfinished statement
+- **Hover and signature help** — types, signatures and the parameter that an argument fills
+- **Go to Definition, Find References, Rename** — across all files of the workspace
+- **Call and type hierarchy, reference counts**
+- **Outline, folding, workspace symbols, semantic highlighting**
+- **Formatting** — the whole file, and the indentation of a line while you type
 - **Snippets** — ready-to-use templates for common patterns
-
-### Debugging
-
-- **Breakpoints** — line breakpoints, conditional breakpoints, and log points
-- **Step controls** — Step In, Step Out, Step Over, Continue
-- **Variable inspection** — view local variables, upvalues, and shared variables
-- **Call stack** — full call stack with source locations
-- **Debug console** — evaluate expressions at runtime
-- **Coroutine awareness** — inspect all active coroutines and their state
-- **Remote debugging** — attach to a running `xray dap` server over TCP
 
 ## Installation
 
@@ -85,6 +74,10 @@ Then press **F5** in VS Code to launch the Extension Development Host.
 Use `Cmd/Ctrl+Shift+Alt+R` inside the dev host to restart the language
 server after rebuilding the native `xray` binary.
 
+`node scripts/test-vsix.mjs <file.vsix>` installs a package in a new, empty
+VS Code and uses it on a small project: diagnostics, definitions, completion,
+formatting, settings and the restart of the server.
+
 `npm run test:snippets` checks every snippet with a compiler. It runs the
 executable in `XRAY_BIN`, or `build/xray` of the compiler repository in
 `XRAY_ROOT` (`../xray` by default).
@@ -98,93 +91,48 @@ All settings live under the `xray.*` namespace.
 | Setting | Description | Default |
 |---------|-------------|---------|
 | `xray.lsp.path` | Override path to the `xray` executable used for the language server. | `""` (bundled) |
-| `xray.lsp.transport` | `stdio` (default) or `tcp` (server must also be launched with `--port`). | `stdio` |
-| `xray.lsp.tcp.port` | Port used when `transport = tcp`. | `7711` |
-| `xray.lsp.args` | Extra arguments passed to `xray lsp`. | `[]` |
-| `xray.lsp.env` | Extra environment variables for the server. | `{}` |
+| `xray.lsp.env` | Extra environment variables for the server. `XRAY_LSP_LOG` names a file for its log. | `{}` |
 | `xray.lsp.autoRestart` | Auto-restart the server on unexpected exit. | `true` |
 | `xray.lsp.trace.server` | LSP communication trace (`off` / `messages` / `verbose`). | `off` |
 | `xray.server.showStatusBar` | Show "Xray LSP" status item in the status bar. | `true` |
-| `xray.debug.path` | Override path to the `xray` executable for debugging. | `""` (bundled) |
-| `xray.debug.trace` | Enable debug adapter protocol tracing. | `false` |
-| `xray.debug.console` | Where the debugged program's output is shown. | `internalConsole` |
 
 ### Language behaviour
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| `xray.diagnostics.enabled` | Publish compiler diagnostics while editing. | `true` |
-| `xray.diagnostics.debounceMs` | Delay between last edit and diagnostics. | `300` |
-| `xray.completion.autoImport` | Propose symbols from other files and auto-import. | `false` |
-| `xray.completion.maxItems` | Cap on completion items per request. | `100` |
-| `xray.analysis.typeChecking` | Run full type-checking diagnostics. | `true` |
-| `xray.format.tabSize` | Formatter indentation width. | `4` |
-| `xray.format.insertSpaces` | Spaces vs tabs for indentation. | `true` |
-| `xray.inlayHints.typeAnnotations` | Inline inferred types. | `true` |
-| `xray.inlayHints.parameterNames` | Inline parameter names at call sites. | `true` |
+| `xray.diagnostics.enabled` | Show the errors of the compiler while editing. | `true` |
+| `xray.diagnostics.debounceMs` | Pause in milliseconds between the last edit and the next check. | `300` |
+| `xray.format.alignBranchArrows` | Align the `->` of consecutive `match` and `select` branches. | `true` |
+| `xray.format.alignEnumValues` | Align the `=` of enum members. | `false` |
+| `xray.format.alignStructFields` | Align the `:` of fields. | `false` |
+| `xray.format.alignTrailingComments` | Align comments at the end of consecutive lines. | `false` |
+| `xray.format.maxLineLength` | Length from which `wrapLongLines` wraps. | `100` |
+| `xray.format.wrapLongLines` | Wrap a literal or call that is too long. | `false` |
+| `xray.format.multilineTrailingComma` | End a wrapped literal with a comma. | `true` |
 
-## Debug Configuration
+The indentation is that of the editor (`editor.tabSize`, `editor.insertSpaces`);
+for Xray files it is four spaces unless you choose another.
 
-Add debug configurations to `.vscode/launch.json`:
+A project can set the same things for everybody in its `xray.toml`. A value that
+you choose in VS Code goes before the one of the project:
 
-### Launch a script
-
-```json
-{
-  "type": "xray",
-  "request": "launch",
-  "name": "Launch Script",
-  "program": "${file}",
-  "cwd": "${workspaceFolder}",
-  "args": [],
-  "stopOnEntry": false
-}
+```toml
+[lsp]
+format_align_struct_fields = true
+diagnostic_debounce_ms = 500
+ignore = ["generated"]
 ```
-
-### Attach to a remote session
-
-```json
-{
-  "type": "xray",
-  "request": "attach",
-  "name": "Attach to Remote",
-  "host": "localhost",
-  "port": 4711
-}
-```
-
-### Launch configuration options
-
-| Option | Description |
-|--------|-------------|
-| `program` | Path to the `.xr` script to debug (required) |
-| `cwd` | Working directory for the script |
-| `args` | Command-line arguments passed to the script |
-| `env` | Environment variables passed to the script |
-| `stopOnEntry` | Pause execution at the first line |
-| `console` | `internalConsole` / `integratedTerminal` / `externalTerminal` |
-| `trace` | Enable DAP trace for this session only |
-| `xrayPath` | Override the path to the `xray` executable |
-
-### Attach configuration options
-
-| Option | Description |
-|--------|-------------|
-| `host` | Host to connect to (default: `localhost`) |
-| `port` | Debug port to connect to (default: `4711`) |
 
 ## Commands
 
 | Command | Default keybinding | Description |
 |---------|---------------------|-------------|
 | `Xray: Run Current File` | `Cmd/Ctrl+F5` | Run the active `.xr` file in an integrated terminal |
-| `Xray: Debug Current File` | `Cmd/Ctrl+Shift+F5` | Launch a debug session for the active `.xr` file |
 | `Xray: Restart Language Server` | `Cmd/Ctrl+Shift+Alt+R` | Restart the LSP server |
 | `Xray: Start Language Server` | — | Start a stopped server |
 | `Xray: Stop Language Server` | — | Stop the running server |
 | `Xray: Show Language Server Output` | — | Focus the server log channel |
-| `Xray: Show Debug Adapter Output` | — | Focus the debug adapter log channel |
-| `Xray: Collect Diagnostic Info` | — | Assemble versions / paths / logs into a bug report |
+| `Xray: Collect Diagnostic Info` | — | Assemble versions, paths and settings for a bug report |
 
 ## Snippets
 
@@ -213,10 +161,7 @@ Add debug configurations to `.vscode/launch.json`:
 
 The marketplace publishes **platform-specific builds** that bundle a
 prebuilt `xray` binary at `<extension>/bin/xray` (or `xray.exe` on
-Windows). The extension uses the bundled binary to run both:
-
-- **Language Server** — invoked as `xray lsp --stdio`
-- **Debug Adapter** — invoked as `xray dap`
+Windows), which the extension runs as `xray lsp --stdio` and `xray run`.
 
 ### Supported platforms
 
@@ -229,7 +174,7 @@ Windows). The extension uses the bundled binary to run both:
 | Windows x64 | `bin/xray.exe` |
 
 A "universal" build without a bundled binary is also available; in that
-case set `xray.lsp.path` / `xray.debug.path` in VS Code settings, or
+case set `xray.lsp.path` in VS Code settings, or
 ensure `xray` is available on your `PATH`.
 
 ### Building xray from source
