@@ -12,7 +12,7 @@ const languagePath = path.join(extensionRoot, "src", "xrayLanguage.ts");
 const grammarPath = path.join(extensionRoot, "syntaxes", "xray.tmLanguage.json");
 
 const registry = fs.readFileSync(registryPath, "utf8");
-const sourceTypes = [...registry.matchAll(/^XR_EXACT_SCALAR\(\w+,\s*\d+,\s*"([^"]+)"/gm)].map(
+const sourceTypes = [...registry.matchAll(/^XR_EXACT_SCALAR\(\w+,\s*"([^"]+)"/gm)].map(
   (match) => match[1],
 );
 if (sourceTypes.length === 0) {
