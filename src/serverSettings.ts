@@ -6,7 +6,7 @@ export interface SettingChoices {
 }
 
 /** The sections of our settings that the language server reads. */
-const SERVER_SECTIONS = ['xray.diagnostics.', 'xray.format.'];
+export const SERVER_SECTIONS = ['xray.diagnostics', 'xray.format', 'xray.inlayHints'];
 
 /**
  * The server settings that the user chose, nested as the server expects them:
@@ -21,7 +21,7 @@ export function chosenServerSettings(
 ): { xray: Record<string, Record<string, unknown>> } {
     const xray: Record<string, Record<string, unknown>> = {};
     for (const key of keys) {
-        if (!SERVER_SECTIONS.some((section) => key.startsWith(section))) {
+        if (!SERVER_SECTIONS.some((section) => key.startsWith(`${section}.`))) {
             continue;
         }
         const choices = inspect(key);

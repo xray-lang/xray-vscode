@@ -12,6 +12,8 @@ This extension ships with the `xray` executable. Its language server uses the sa
 - **Diagnostics** — the errors of the compiler, updated while you type, also in the files that import the one you edit
 - **Code completion** — members of a value, names in scope, exports of a module and the keywords that fit, also in an unfinished statement
 - **Hover and signature help** — types, signatures and the parameter that an argument fills
+- **Inlay hints** — the types that a declaration leaves out, and the parameters in front of literals
+- **Quick fixes** — for errors with one certain remedy, also when it belongs in another file: `open`, `export`, `var`, `ref`, a missing import
 - **Go to Definition, Find References, Rename** — across all files of the workspace
 - **Call and type hierarchy, reference counts**
 - **Outline, folding, workspace symbols, semantic highlighting**
@@ -102,6 +104,8 @@ All settings live under the `xray.*` namespace.
 |---------|-------------|---------|
 | `xray.diagnostics.enabled` | Show the errors of the compiler while editing. | `true` |
 | `xray.diagnostics.debounceMs` | Pause in milliseconds between the last edit and the next check. | `300` |
+| `xray.inlayHints.types` | Show the types that declarations leave out. | `true` |
+| `xray.inlayHints.parameters` | Show the names of parameters in front of literals. | `true` |
 | `xray.format.alignBranchArrows` | Align the `->` of consecutive `match` and `select` branches. | `true` |
 | `xray.format.alignEnumValues` | Align the `=` of enum members. | `false` |
 | `xray.format.alignStructFields` | Align the `:` of fields. | `false` |

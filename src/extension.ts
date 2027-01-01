@@ -9,7 +9,7 @@ import {
 } from 'vscode-languageclient/node';
 import { resolveXrayPath } from './xrayPath';
 import { highlightXray } from './markdownHighlighter';
-import { chosenServerSettings } from './serverSettings';
+import { chosenServerSettings, SERVER_SECTIONS } from './serverSettings';
 
 // ---------------------------------------------------------------------------
 // Shell quoting
@@ -87,7 +87,7 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.workspace.onDidChangeConfiguration(async (e) => {
             if (RESTART_KEYS.some((k) => e.affectsConfiguration(k))) {
                 await restartLsp();
-            } else if (e.affectsConfiguration('xray.diagnostics') || e.affectsConfiguration('xray.format')) {
+            } else if (SERVER_SECTIONS.some((section) => e.affectsConfiguration(section))) {
                 sendSettings();
             }
             if (e.affectsConfiguration('xray.server.showStatusBar')) {

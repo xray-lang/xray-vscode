@@ -28,7 +28,8 @@ const resources = path.join(path.dirname(code), process.platform === "darwin" ? 
 
 // The sockets of VS Code need a short path.
 const work = fs.mkdtempSync(path.join(process.platform === "win32" ? os.tmpdir() : "/tmp", "xrv-"));
-const project = path.join(work, "project");
+// /tmp is a link on macOS, and the server names files by their real place.
+const project = path.join(fs.realpathSync(work), "project");
 const PROJECT = {
   "xray.toml": "[project]\nname = \"shapes\"\nversion = \"0.1.0\"\n\n[lsp]\nformat_align_struct_fields = true\n",
   "shapes.xr":
@@ -38,6 +39,9 @@ const PROJECT = {
     'import "./shapes" as shapes\n\nconst box = shapes.Box{width: 2, height: 3}\nprint(shapes.area(box))\n',
   "wrong.xr": 'const right = 1\nconst wrong: i64 = "one"\n',
   "layout.xr": "struct Box {\nwidth: i64\n  height: i64\n}\n",
+  "plants.xr": "export class Plant {\n    height: i64 = 0\n}\n",
+  "garden.xr": 'import "./plants" as plants\n\nclass Rose extends plants.Plant {}\nprint(Rose().height)\n',
+  "hints.xr": "fn sum(first: i64, second: i64) -> i64 { return first + second }\nconst total = sum(1, 2)\nprint(total)\n",
 };
 fs.mkdirSync(project);
 PROJECT[".vscode/settings.json"] = JSON.stringify({ "xray.lsp.env": { XRAY_LSP_LOG: path.join(work, "server.log") } });

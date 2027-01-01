@@ -8,6 +8,12 @@ All notable changes to the Xray VS Code extension are documented in this file.
 - The language server is the compiler itself: it answers in programs with
   mistakes, finds references and renames in the whole workspace, and completes
   unfinished statements.
+- Quick fixes for mistakes with one certain remedy, such as `open` for a class
+  that another file extends, `var` for a constant that changes, a missing
+  `export` or the import of a library.
+- `xray.inlayHints.typeAnnotations` is now `xray.inlayHints.types`, and
+  `xray.inlayHints.parameterNames` is now `xray.inlayHints.parameters`. A hint
+  says only what the text does not.
 - The server learns only the settings that you chose. The defaults of the editor
   no longer replace the `[lsp]` table of a project's `xray.toml`.
 - `xray.format.alignMatchArms` is now `xray.format.alignBranchArrows`. Under its
@@ -24,8 +30,8 @@ All notable changes to the Xray VS Code extension are documented in this file.
 - Debugging: the compiler has no debug adapter at present.
 - The settings `xray.lsp.transport`, `xray.lsp.tcp.port` and `xray.lsp.args`.
   The server talks over its standard streams only and takes no arguments.
-- The settings `xray.completion.*`, `xray.analysis.*` and `xray.inlayHints.*`,
-  which the server does not have.
+- The settings `xray.completion.*` and `xray.analysis.*`, which the server does
+  not have.
 
 ## 1.4.0 – 2026-07-19
 

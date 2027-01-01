@@ -158,6 +158,16 @@
           "default": true,
           "markdownDescription": "When a literal is wrapped to multi-line, append a trailing `,` after the last element (rustfmt/prettier convention). Has no effect on single-line output."
         },
+        "xray.inlayHints.types": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the type of a variable, a constant or a parameter of a closure whose declaration does not tell it. `#editor.inlayHints.enabled#` turns all hints off."
+        },
+        "xray.inlayHints.parameters": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the name of the parameter in front of a literal in a call with several arguments."
+        },
         "xray.server.showStatusBar": {
           "type": "boolean",
           "default": true,

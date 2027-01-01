@@ -107,6 +107,41 @@ const tests = {
         await settings.update('format.alignStructFields', undefined, vscode.ConfigurationTarget.Workspace);
         await until('the choice of the project', async () => (await formatted(document)) === aligned);
     },
+    async 'types and parameters are shown until the user turns them off'() {
+        const document = await open('hints.xr');
+        const whole = new vscode.Range(0, 0, document.lineCount, 0);
+        const shown = async () => {
+            const hints = await vscode.commands.executeCommand('vscode.executeInlayHintProvider', document.uri, whole);
+            return (hints ?? []).map((hint) => `${document.offsetAt(hint.position)}${hint.label}`).join(' ');
+        };
+        const at = (text) => document.offsetAt(after(document, text));
+        const type = `${at('const total')}: i64`;
+        const parameters = `${at('= sum(')}first: ${at('= sum(1, ')}second:`;
+        await until('the hints', async () => (await shown()) === `${type} ${parameters}`);
+        const settings = vscode.workspace.getConfiguration('xray');
+        await settings.update('inlayHints.parameters', false, vscode.ConfigurationTarget.Workspace);
+        await until('the types alone', async () => (await shown()) === type);
+        await settings.update('inlayHints.parameters', undefined, vscode.ConfigurationTarget.Workspace);
+        await until('all hints again', async () => (await shown()) === `${type} ${parameters}`);
+    },
+    async 'a mistake is put right in the file of its cause'() {
+        const document = await open('garden.xr');
+        const [mistake] = await until('the mistake', () => {
+            const all = vscode.languages.getDiagnostics(document.uri);
+            return all.length > 0 && all;
+        });
+        const [fix] = await until('a fix', async () => {
+            const all = await vscode.commands.executeCommand('vscode.executeCodeActionProvider',
+                document.uri, new vscode.Range(mistake.range.start, mistake.range.start), vscode.CodeActionKind.QuickFix.value);
+            return all?.length && all;
+        });
+        assert.equal(fix.title, 'Add `open` to class `Plant`');
+        assert.ok(await vscode.workspace.applyEdit(fix.edit));
+        const plants = await vscode.workspace.openTextDocument(file('plants.xr'));
+        assert.equal(plants.lineAt(0).text, 'export open class Plant {');
+        await until('the end of the mistake', () => vscode.languages.getDiagnostics(document.uri).length === 0);
+        await plants.save();
+    },
     async 'one server takes the place of one that died'() {
         if (process.platform === 'win32') {
             return;
