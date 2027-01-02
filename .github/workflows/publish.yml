@@ -270,6 +270,7 @@ jobs:
           PY
           ls -l dist/
 
+      # A second run brings what the first one could not publish.
       - name: Publish to VS Code Marketplace
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
@@ -280,7 +281,7 @@ jobs:
           fi
           for vsix in dist/*.vsix; do
             echo "Publishing $vsix"
-            npx vsce publish --packagePath "$vsix" --no-dependencies -p "$VSCE_PAT"
+            npx vsce publish --packagePath "$vsix" --no-dependencies --skip-duplicate -p "$VSCE_PAT"
           done
 
       - name: Publish to Open VSX
@@ -293,5 +294,5 @@ jobs:
           fi
           for vsix in dist/*.vsix; do
             echo "Publishing $vsix to Open VSX"
-            npx ovsx publish "$vsix" -p "$OVSX_PAT"
+            npx ovsx publish "$vsix" --skip-duplicate -p "$OVSX_PAT"
           done
