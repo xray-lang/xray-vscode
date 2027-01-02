@@ -44,19 +44,14 @@ jobs:
         include:
           - vsce_target: darwin-arm64
             xray_asset: xray-macos-arm64.tar.gz
-            bin_name: xray
           - vsce_target: darwin-x64
             xray_asset: xray-macos-x64.tar.gz
-            bin_name: xray
           - vsce_target: linux-x64
             xray_asset: xray-linux-x64.tar.gz
-            bin_name: xray
           - vsce_target: linux-arm64
             xray_asset: xray-linux-arm64.tar.gz
-            bin_name: xray
           - vsce_target: win32-x64
             xray_asset: xray-windows-x64.zip
-            bin_name: xray.exe
     steps:
       - name: Checkout
         run: |
@@ -93,41 +88,24 @@ jobs:
           echo "Extension version: $VERSION"
           echo "Bundled xray release: ${{ steps.resolve_tag.outputs.tag }}"
 
-      - name: Download xray binary for ${{ matrix.vsce_target }}
+      - name: Download the xray release for ${{ matrix.vsce_target }}
         env:
           TAG: ${{ steps.resolve_tag.outputs.tag }}
           XRAY_ASSET: ${{ matrix.xray_asset }}
         run: |
           set -euo pipefail
-          echo "Downloading $XRAY_ASSET from xray-lang/xray@$TAG"
-          mkdir -p /tmp/xray-release
           curl -fsSL \
               "https://github.com/xray-lang/xray/releases/download/$TAG/$XRAY_ASSET" \
-              -o "/tmp/xray-release/$XRAY_ASSET"
-          mkdir -p bin
+              -o "$RUNNER_TEMP/$XRAY_ASSET"
+          mkdir "$RUNNER_TEMP/xray"
           case "$XRAY_ASSET" in
-            *.tar.gz) tar -xzf "/tmp/xray-release/$XRAY_ASSET" -C /tmp/xray-release ;;
-            *.zip) unzip -q "/tmp/xray-release/$XRAY_ASSET" -d /tmp/xray-release ;;
+            *.tar.gz) tar -xzf "$RUNNER_TEMP/$XRAY_ASSET" -C "$RUNNER_TEMP/xray" ;;
+            *.zip) unzip -q "$RUNNER_TEMP/$XRAY_ASSET" -d "$RUNNER_TEMP/xray" ;;
             *) echo "Unsupported archive: $XRAY_ASSET" >&2; exit 1 ;;
           esac
-          EXTRACTED=$(find /tmp/xray-release -name '${{ matrix.bin_name }}' -type f -perm -u+x | head -n 1)
-          if [[ -z "$EXTRACTED" ]]; then
-              EXTRACTED=$(find /tmp/xray-release -name '${{ matrix.bin_name }}' -type f | head -n 1)
-          fi
-          if [[ -z "$EXTRACTED" ]]; then
-              echo "Could not locate ${{ matrix.bin_name }} in the extracted tarball" >&2
-              find /tmp/xray-release -maxdepth 4 -type f >&2
-              exit 1
-          fi
-          cp "$EXTRACTED" "bin/${{ matrix.bin_name }}"
-          if [[ "${{ matrix.vsce_target }}" == win32-* ]]; then
-              find "$(dirname "$EXTRACTED")" -maxdepth 1 -name '*.dll' -type f -exec cp {} bin/ \;
-          fi
-          chmod +x "bin/${{ matrix.bin_name }}"
-          ls -l bin/
 
       - name: Package
-        run: ./scripts/package.sh ${{ matrix.vsce_target }}
+        run: ./scripts/package.sh ${{ matrix.vsce_target }} "$RUNNER_TEMP/xray"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

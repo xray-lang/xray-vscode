@@ -4,7 +4,7 @@
 # Usage:
 #   scripts/package.sh                          # auto-detect host platform
 #   scripts/package.sh darwin-arm64             # explicit target
-#   scripts/package.sh darwin-arm64 /path/xray  # explicit target + binary
+#   scripts/package.sh darwin-arm64 /path/xray  # explicit target + unpacked release
 #
 # Supported targets (vsce platform identifiers):
 #   darwin-arm64, darwin-x64
@@ -13,7 +13,8 @@
 #   win32-arm64, win32-x64, win32-ia32
 #
 # The script:
-#   1. Optionally copies a prebuilt xray binary into bin/<binname>.
+#   1. Optionally takes bin/ and the standard library from an unpacked release
+#      of Xray. The server reads the library from ../lib/xray/stdlib.
 #   2. Runs `vsce package --target <target>` to produce a .vsix.
 #   3. Writes the artifact path to stdout for CI capture.
 
@@ -42,7 +43,7 @@ detect_target() {
 }
 
 TARGET="${1:-$(detect_target)}"
-BINARY_SRC="${2:-}"
+RELEASE="${2:-}"
 
 # ---------------------------------------------------------------------------
 # Validate target.
@@ -66,19 +67,23 @@ case "$TARGET" in
 esac
 
 # ---------------------------------------------------------------------------
-# Stage the binary if a source path was provided.
+# Stage the release if its folder was given.
 # ---------------------------------------------------------------------------
-mkdir -p bin
-if [[ -n "$BINARY_SRC" ]]; then
-    if [[ ! -f "$BINARY_SRC" ]]; then
-        echo "Binary not found: $BINARY_SRC" >&2
-        exit 1
-    fi
-    echo "[package] staging $BINARY_SRC -> bin/$BIN_NAME"
-    cp "$BINARY_SRC" "bin/$BIN_NAME"
-    chmod +x "bin/$BIN_NAME" || true
-elif [[ ! -f "bin/$BIN_NAME" ]]; then
-    echo "[package] WARNING: bin/$BIN_NAME not found — packaging without bundled binary" >&2
+if [[ -n "$RELEASE" ]]; then
+    for needed in "bin/$BIN_NAME" lib/xray/stdlib; do
+        if [[ ! -e "$RELEASE/$needed" ]]; then
+            echo "Not an unpacked release, $needed is missing: $RELEASE" >&2
+            exit 1
+        fi
+    done
+    echo "[package] staging $RELEASE"
+    rm -rf bin lib
+    mkdir -p bin lib/xray
+    cp "$RELEASE/bin/$BIN_NAME" "bin/$BIN_NAME"
+    chmod +x "bin/$BIN_NAME"
+    cp -R "$RELEASE/lib/xray/stdlib" lib/xray/stdlib
+elif [[ ! -f "bin/$BIN_NAME" || ! -d lib/xray/stdlib ]]; then
+    echo "[package] WARNING: bin/$BIN_NAME or lib/xray/stdlib not found — packaging without a compiler" >&2
     echo "[package] users will need to set xray.lsp.path or install xray on PATH" >&2
 fi
 

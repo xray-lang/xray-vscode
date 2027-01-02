@@ -31,8 +31,8 @@ ext install xray-lang.xray-lang
 ```
 
 The marketplace serves a **platform-specific build** for your OS / arch
-that already bundles the `xray` binary, so no further configuration is
-required.
+that already contains the `xray` command and its standard library, so no
+further configuration is required.
 
 ### From a local VSIX
 
@@ -43,24 +43,18 @@ required.
 ### Build from source
 
 The extension supports **platform-specific packaging** via
-`scripts/package.sh`. Place a prebuilt `xray` binary into `bin/` (or pass
-its path as the second argument), then:
+`scripts/package.sh`. Its second argument is the folder of an unpacked Xray
+release, from which it takes `bin/` and the standard library:
 
 ```bash
 npm install
 npm run check-types
 
-# Package for the host platform (auto-detected):
+# The target is a platform identifier of vsce:
+./scripts/package.sh darwin-arm64 /path/to/xray-release
+
+# Package again with the release taken last time, for this platform:
 ./scripts/package.sh
-
-# Or for a specific target (vsce platform identifier):
-./scripts/package.sh darwin-arm64
-./scripts/package.sh darwin-x64
-./scripts/package.sh linux-x64
-./scripts/package.sh win32-x64
-
-# Package + stage a custom binary in one step:
-./scripts/package.sh linux-x64 /path/to/xray
 ```
 
 This produces `xray-lang-<target>-x.x.x.vsix` in the project root.
@@ -163,9 +157,10 @@ ignore = ["generated"]
 
 ## Requirements
 
-The marketplace publishes **platform-specific builds** that bundle a
-prebuilt `xray` binary at `<extension>/bin/xray` (or `xray.exe` on
-Windows), which the extension runs as `xray lsp --stdio` and `xray run`.
+The marketplace publishes **platform-specific builds** that contain
+`<extension>/bin/xray` (or `xray.exe` on Windows) and its standard library in
+`<extension>/lib/xray/stdlib`. The extension runs `xray lsp --stdio` and
+`xray run`. Building programs with `xray build` needs an installed Xray.
 
 ### Supported platforms
 
@@ -189,9 +184,8 @@ cmake -B build-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release -j8
 ```
 
-Then point the extension at the freshly built binary, either by setting
-`xray.lsp.path` or by copying it into `bin/xray` before running
-`scripts/package.sh`.
+Then point the extension at the freshly built binary by setting
+`xray.lsp.path`.
 
 ## Troubleshooting
 

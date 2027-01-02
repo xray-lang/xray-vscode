@@ -29,5 +29,5 @@ package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
-# bin/ is intentionally NOT excluded — CI populates it with the
-# platform-specific xray binary right before packaging.
+# bin/ and lib/ are intentionally NOT excluded: scripts/package.sh puts the
+# compiler of the platform and its standard library there.
