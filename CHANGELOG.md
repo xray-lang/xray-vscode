@@ -2,7 +2,9 @@
 
 All notable changes to the Xray VS Code extension are documented in this file.
 
-## Unreleased
+## 1.6.0 – 2027-01-02
+
+Bundled Xray: **0.10.0**
 
 ### Changed
 - The language server is the compiler itself: it answers in programs with
